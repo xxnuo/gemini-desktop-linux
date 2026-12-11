@@ -63,6 +63,28 @@ pub struct LogTailResult {
     pub truncated: bool,
 }
 
+#[napi(object)]
+#[derive(Default, Clone)]
+pub struct ClipboardSnapshotEntry {
+    pub kind: String,
+    pub text: String,
+}
+
+#[napi(object)]
+#[derive(Default)]
+pub struct ClipboardSnapshot {
+    pub status: String,
+    pub sequence: u32,
+    pub entries: Vec<ClipboardSnapshotEntry>,
+}
+
+#[napi(object)]
+#[derive(Default)]
+pub struct ClipboardWriteResult {
+    pub status: String,
+    pub sequence: u32,
+}
+
 fn wayland() -> bool {
     std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s == "wayland")
         || std::env::var_os("WAYLAND_DISPLAY").is_some_and(|s| !s.is_empty())
@@ -99,16 +121,50 @@ fn connector_socket_path(pipe_name: &str) -> PathBuf {
 fn clipboard<T>(
     operation: impl FnOnce(&mut Clipboard) -> std::result::Result<T, arboard::Error>,
 ) -> Result<T> {
+    clipboard_raw(operation).map_err(|e| Error::from_reason(e.to_string()))
+}
+
+fn clipboard_raw<T>(
+    operation: impl FnOnce(&mut Clipboard) -> std::result::Result<T, arboard::Error>,
+) -> std::result::Result<T, arboard::Error> {
     // Keep ownership after injectUnicodeText returns. X11 clients request the text later.
     static CLIPBOARD: OnceLock<Mutex<Option<Clipboard>>> = OnceLock::new();
     let mut owner = CLIPBOARD
         .get_or_init(|| Mutex::new(None))
         .lock()
-        .map_err(|_| Error::from_reason("Clipboard lock failed"))?;
+        .map_err(|_| arboard::Error::Unknown {
+            description: "Clipboard lock failed".to_string(),
+        })?;
     if owner.is_none() {
-        *owner = Some(Clipboard::new().map_err(|e| Error::from_reason(e.to_string()))?);
+        *owner = Some(Clipboard::new()?);
     }
-    operation(owner.as_mut().unwrap()).map_err(|e| Error::from_reason(e.to_string()))
+    operation(owner.as_mut().unwrap())
+}
+
+struct ClipboardTracker {
+    sequence: u32,
+    last_written: Option<String>,
+}
+
+impl Default for ClipboardTracker {
+    fn default() -> Self {
+        Self {
+            sequence: 1,
+            last_written: None,
+        }
+    }
+}
+
+impl ClipboardTracker {
+    fn bump_sequence(&mut self) -> u32 {
+        self.sequence = self.sequence.wrapping_add(1).max(1);
+        self.sequence
+    }
+}
+
+fn clipboard_tracker() -> &'static Mutex<ClipboardTracker> {
+    static TRACKER: OnceLock<Mutex<ClipboardTracker>> = OnceLock::new();
+    TRACKER.get_or_init(|| Mutex::new(ClipboardTracker::default()))
 }
 
 #[derive(Default)]
@@ -523,4 +579,135 @@ pub fn paste_ctrl_v() -> Result<bool> {
         .and_then(|p| p.send())
         .map_err(Error::from_reason)?;
     Ok(true)
+}
+
+#[napi]
+pub fn get_double_click_time_ms() -> u32 {
+    500
+}
+
+#[napi]
+pub fn is_foreground_window_elevated() -> bool {
+    false
+}
+
+#[napi]
+pub fn read_clipboard_snapshot() -> ClipboardSnapshot {
+    if wayland() {
+        return ClipboardSnapshot {
+            status: "not_restorable".to_string(),
+            sequence: 0,
+            entries: Vec::new(),
+        };
+    }
+    match clipboard_raw(|c| c.get_text()) {
+        Ok(text) => {
+            let Ok(mut tracker) = clipboard_tracker().lock() else {
+                return ClipboardSnapshot {
+                    status: "not_restorable".to_string(),
+                    sequence: 0,
+                    entries: Vec::new(),
+                };
+            };
+            let seq = if tracker.last_written.as_deref() == Some(text.as_str()) {
+                tracker.sequence
+            } else {
+                tracker.last_written = None;
+                tracker.bump_sequence()
+            };
+            ClipboardSnapshot {
+                status: "ok".to_string(),
+                sequence: seq,
+                entries: vec![ClipboardSnapshotEntry {
+                    kind: "text".to_string(),
+                    text,
+                }],
+            }
+        }
+        Err(arboard::Error::ContentNotAvailable) => {
+            let Ok(mut tracker) = clipboard_tracker().lock() else {
+                return ClipboardSnapshot {
+                    status: "not_restorable".to_string(),
+                    sequence: 0,
+                    entries: Vec::new(),
+                };
+            };
+            let seq = if tracker.last_written.is_some() {
+                tracker.last_written = None;
+                tracker.bump_sequence()
+            } else {
+                tracker.sequence
+            };
+            ClipboardSnapshot {
+                status: "ok".to_string(),
+                sequence: seq,
+                entries: Vec::new(),
+            }
+        }
+        Err(_) => ClipboardSnapshot {
+            status: "not_restorable".to_string(),
+            sequence: 0,
+            entries: Vec::new(),
+        },
+    }
+}
+
+#[napi]
+pub fn write_clipboard_text_excluded(text: String) -> ClipboardWriteResult {
+    let clean = text.replace('\r', "");
+    if clipboard_raw(|c| c.set_text(clean.clone())).is_err() {
+        return ClipboardWriteResult {
+            status: "failed".to_string(),
+            sequence: 0,
+        };
+    }
+    let Ok(mut tracker) = clipboard_tracker().lock() else {
+        return ClipboardWriteResult {
+            status: "failed".to_string(),
+            sequence: 0,
+        };
+    };
+    let seq = tracker.bump_sequence();
+    tracker.last_written = Some(clean);
+    ClipboardWriteResult {
+        status: "ok".to_string(),
+        sequence: seq,
+    }
+}
+
+#[napi]
+pub fn restore_clipboard_snapshot(
+    entries: Vec<ClipboardSnapshotEntry>,
+    expected_sequence: u32,
+) -> String {
+    let (expected_written, valid) = {
+        let Ok(tracker) = clipboard_tracker().lock() else {
+            return "failed".to_string();
+        };
+        if expected_sequence == 0 || tracker.sequence != expected_sequence {
+            (None, false)
+        } else {
+            (tracker.last_written.clone(), true)
+        }
+    };
+    if !valid {
+        return "sequence_mismatch".to_string();
+    }
+    let current = clipboard_raw(|c| c.get_text()).ok();
+    if current.as_deref() != expected_written.as_deref() {
+        return "sequence_mismatch".to_string();
+    }
+    let text_entry = entries.into_iter().find(|e| e.kind == "text");
+    let restore_res = match text_entry {
+        Some(entry) => clipboard_raw(|c| c.set_text(entry.text)),
+        None => clipboard_raw(|c| c.clear()),
+    };
+    if restore_res.is_err() {
+        return "failed".to_string();
+    }
+    if let Ok(mut tracker) = clipboard_tracker().lock() {
+        tracker.last_written = None;
+        tracker.bump_sequence();
+    }
+    "restored".to_string()
 }

@@ -36,7 +36,7 @@
       "pattern": "function $FN($CB) { $$$BODY }",
       "has": {"pattern": "\"Initializing Named Pipe IPC client to GeminiAppLauncher\"", "stopBy": "end"}
     },
-    "fix": "function $FN($CB) { yo = $CB; Nr = !0; require(\"./linux.cjs\").start($CB, Z, g); }"
+    "fix": "function $FN($CB) { wo = $CB; Nr = !0; require(\"./linux.cjs\").start($CB, Z, g); }"
   },
   {
     "id": "linux-send-helper",
@@ -163,7 +163,7 @@
     "rule": {
       "kind": "function_declaration",
       "pattern": "function $FN() { $$$BODY }",
-      "has": {"pattern": "Array.from(Jk)", "stopBy": "end"}
+      "has": {"pattern": "Array.from(jk)", "stopBy": "end"}
     },
     "fix": "function $FN() { return []; }"
   },
@@ -247,7 +247,7 @@
       "pattern": "$TARGET && $FOCUS($TARGET);",
       "inside": {
         "kind": "function_declaration",
-        "has": {"pattern": "$N.injectUnicodeText($E)", "stopBy": "end"},
+        "has": {"pattern": "$N.isForegroundWindowElevated()", "stopBy": "end"},
         "stopBy": "end"
       }
     },
@@ -368,7 +368,7 @@
         "stopBy": "end"
       }
     },
-    "fix": "if ($ARGS.includes(\"--hide\")) { $HIDE(); return; } if ($ARGS.includes(\"--toggle\")) { require(\"./linux.cjs\").toggleMainWindow(gi(), rn, $HIDE); return; } if ($ARGS.includes(\"--toggle-minichat\")) { lS({cmd: \"MINICHAT_TRIGGER\"}); return; }"
+    "fix": "if ($ARGS.includes(\"--hide\")) { $HIDE(); return; } if ($ARGS.includes(\"--toggle\")) { require(\"./linux.cjs\").toggleMainWindow(yi(), an, $HIDE); return; } if ($ARGS.includes(\"--toggle-minichat\")) { oS({cmd: \"MINICHAT_TRIGGER\"}); return; }"
   },
   {
     "id": "linux-minichat-toggle-on-launch",
@@ -387,14 +387,14 @@
     "files": ["src/main.js"],
     "metadata": {"expectedMatches": "1"},
     "rule": {
-      "pattern": "$WIN.on(\"resized\", () => { $SAVE($STATE, $DEPS, \"resized\") })",
+      "pattern": "$WIN.on(\"resized\", () => { $GEO.recordGeometryChange(\"resized\") })",
       "inside": {
         "kind": "function_declaration",
-        "has": {"pattern": "$STATE.isProgrammaticPositioning || $STATE.windowDragTimer !== null || ($PROBE($STATE, $WIN), $SAVE($STATE, $DEPS, \"moved\"))", "stopBy": "end"},
+        "has": {"pattern": "$GEO.isProgrammaticPositioning || $GEO.isDragging || $GEO.handleMovedDuringTopEdgeHandoff($WIN) || ($PT.probe($WIN), $GEO.recordGeometryChange(\"moved\"))", "stopBy": "end"},
         "stopBy": "end"
       }
     },
-    "fix": "$WIN.on(\"resized\", () => { $SAVE($STATE, $DEPS, \"resized\") }), require(\"./linux.cjs\").trackMinichatBounds($WIN, () => { $STATE.isProgrammaticPositioning || $STATE.windowDragTimer !== null || ($PROBE($STATE, $WIN), $SAVE($STATE, $DEPS, \"moved\")) }, () => { $STATE.isProgrammaticPositioning || $SAVE($STATE, $DEPS, \"resized\") })"
+    "fix": "$WIN.on(\"resized\", () => { $GEO.recordGeometryChange(\"resized\") }), require(\"./linux.cjs\").trackMinichatBounds($WIN, () => { $GEO.isProgrammaticPositioning || $GEO.isDragging || $GEO.handleMovedDuringTopEdgeHandoff($WIN) || ($PT.probe($WIN), $GEO.recordGeometryChange(\"moved\")) }, () => { $GEO.isProgrammaticPositioning || $GEO.recordGeometryChange(\"resized\") })"
   },
   {
     "id": "linux-topbar-compact-height",
@@ -421,7 +421,7 @@
       "pattern": "function $FN($E, $T, $N, $O) { $$$BODY }",
       "has": {"pattern": "\"top_bar_preload.js\"", "stopBy": "end"}
     },
-    "fix": "function $FN($E, $T, $N, $O) { lp.reset(); let s = () => Zg($E, {attachedContentWc: $N}); try { let m = gy.Menu.buildFromTemplate(BY($T, s, $E, $O)); $E.setMenu?.(m); $E.setAutoHideMenuBar?.(!0); $E.setMenuBarVisibility?.(!1); } catch {} lp.bindWindow($E); }"
+    "fix": "function $FN($E, $T, $N, $O) { ap.reset(); let s = () => Qg($E, {attachedContentWc: $N}); try { let m = u_.Menu.buildFromTemplate(jY($T, s, $E, $O)); $E.setMenu?.(m); $E.setAutoHideMenuBar?.(!0); $E.setMenuBarVisibility?.(!1); } catch {} ap.bindWindow($E); }"
   },
   {
     "id": "linux-open-settings-ipc",
@@ -431,7 +431,7 @@
     "rule": {
       "pattern": "$F.ipcMain.on(\"gemini:open-conversation-subscribe\", ($E, $T) => { $$$BODY })"
     },
-    "fix": "$F.ipcMain.on(\"gemini:open-conversation-subscribe\", ($E, $T) => { $$$BODY }); $F.ipcMain.on(\"linux:get-desktop-settings-label\", (ev, lang) => { try { ev.returnValue = require(\"./linux.cjs\").desktopSettingsLabel(typeof lang === \"string\" ? lang : \"\"); } catch { ev.returnValue = \"Desktop settings\"; } }); $F.ipcMain.on(\"linux:open-settings\", ev => { try { if (!B(ev, J) || !go(ev)) return; A && !A.isDestroyed() && Wi(A, Yn() ?? void 0); } catch {} })"
+    "fix": "$F.ipcMain.on(\"gemini:open-conversation-subscribe\", ($E, $T) => { $$$BODY }); $F.ipcMain.on(\"linux:get-desktop-settings-label\", (ev, lang) => { try { ev.returnValue = require(\"./linux.cjs\").desktopSettingsLabel(typeof lang === \"string\" ? lang : \"\"); } catch { ev.returnValue = \"Desktop settings\"; } }); $F.ipcMain.on(\"linux:open-settings\", ev => { try { if (!B(ev, J) || !yo(ev)) return; A && !A.isDestroyed() && Bi(A, Qn() ?? void 0); } catch {} })"
   },
   {
     "id": "linux-preload-desktop-settings-menu",
@@ -441,7 +441,7 @@
     "rule": {
       "pattern": "window.addEventListener(\"DOMContentLoaded\", () => { let $T = document.getElementById(\"reload\"); $$$BODY })"
     },
-    "fix": "window.addEventListener(\"DOMContentLoaded\", () => { let $T = document.getElementById(\"reload\"); $$$BODY; if (!q()) return; let injectDesktopSettings = () => { let panels = document.querySelectorAll(\"div.mat-mdc-menu-panel.desktop-settings-menu > div.mat-mdc-menu-content\"); for (let content of panels) { if (content.querySelector('[data-linux-desktop-settings=\"1\"]')) continue; let prefAnchor = content.querySelector('[data-test-id=\"personal-intelligence-button\"], [data-test-id=\"desktop-gems-manager-settings-button\"]'); let prefHeader = null; for (let cur = prefAnchor?.previousElementSibling; cur; cur = cur.previousElementSibling) { if (cur.classList?.contains(\"settings-menu-section-header\")) { prefHeader = cur; break; } } if (!prefHeader) { let headers = content.querySelectorAll(\".settings-menu-section-header\"); prefHeader = headers[1] || headers[0] || null; } let tpl = (prefHeader?.nextElementSibling?.matches?.('[role=\"menuitem\"]') ? prefHeader.nextElementSibling : null) || prefAnchor || content.querySelector('[role=\"menuitem\"]'); let label = n.ipcRenderer.sendSync(\"linux:get-desktop-settings-label\", document.documentElement?.lang || navigator.language || \"\") || \"Desktop settings\"; let btn = document.createElement(\"button\"); btn.type = \"button\"; btn.setAttribute(\"role\", \"menuitem\"); btn.setAttribute(\"tabindex\", \"0\"); btn.setAttribute(\"data-linux-desktop-settings\", \"1\"); btn.className = tpl?.className ? tpl.className.replace(/\\bmat-mdc-tooltip-trigger\\b/g, \"\").trim() : \"mat-mdc-menu-item mat-focus-indicator lm-enabled lm-menu-item-theme\"; if (tpl) { for (let attr of tpl.attributes) { if (attr.name.startsWith(\"_ngcontent-\")) btn.setAttribute(attr.name, attr.value); } } let tplText = tpl?.querySelector(\".mat-mdc-menu-item-text\"); let textWrap = tplText ? tplText.cloneNode(!0) : null; if (textWrap) { for (let extra of textWrap.querySelectorAll(\".gem-menu-item-trailing-icon\")) extra.remove(); let lblEl = textWrap.querySelector(\".gem-menu-item-label\"); if (lblEl) { lblEl.textContent = label; } else { let s = document.createElement(\"span\"); s.className = \"gds-body-s gem-menu-item-label\"; s.textContent = label; textWrap.appendChild(s); } let iconEl = textWrap.querySelector(\"gem-icon\"); if (iconEl) { iconEl.removeAttribute(\"fonticonname\"); iconEl.textContent = \"\"; } else { iconEl = document.createElement(\"span\"); iconEl.className = \"gem-menu-item-icon\"; iconEl.style.display = \"inline-flex\"; iconEl.style.alignItems = \"center\"; textWrap.prepend(iconEl); } let svg = document.createElementNS(\"http://www.w3.org/2000/svg\", \"svg\"); svg.setAttribute(\"viewBox\", \"0 -960 960 960\"); svg.setAttribute(\"width\", \"20\"); svg.setAttribute(\"height\", \"20\"); svg.setAttribute(\"fill\", \"currentColor\"); svg.setAttribute(\"aria-hidden\", \"true\"); svg.style.display = \"block\"; svg.style.width = \"20px\"; svg.style.height = \"20px\"; let pathEl = document.createElementNS(\"http://www.w3.org/2000/svg\", \"path\"); pathEl.setAttribute(\"d\", \"M160-240q-33 0-56.5-23.5T80-320v-440q0-33 23.5-56.5T160-840h640q33 0 56.5 23.5T880-760v440q0 33-23.5 56.5T800-240H560v80h80v80H320v-80h80v-80H160Zm0-80h640v-440H160v440Zm0 0v-440 440Z\"); svg.appendChild(pathEl); iconEl.appendChild(svg); btn.appendChild(textWrap); } else { btn.textContent = label; } let ripple = document.createElement(\"div\"); ripple.className = \"mat-ripple mat-mdc-menu-ripple\"; btn.appendChild(ripple); btn.addEventListener(\"click\", ev => { ev.preventDefault(); ev.stopPropagation(); let bd = document.querySelector(\".cdk-overlay-backdrop\"); if (bd) bd.click(); else document.dispatchEvent(new KeyboardEvent(\"keydown\", {key: \"Escape\", bubbles: !0})); n.ipcRenderer.send(\"linux:open-settings\"); }); if (prefHeader) prefHeader.insertAdjacentElement(\"afterend\", btn); else content.prepend(btn); } }; injectDesktopSettings(); if (document.body) { new MutationObserver(() => injectDesktopSettings()).observe(document.body, {childList: !0, subtree: !0}); } })"
+    "fix": "window.addEventListener(\"DOMContentLoaded\", () => { let $T = document.getElementById(\"reload\"); $$$BODY; if (!U()) return; let injectDesktopSettings = () => { let panels = document.querySelectorAll(\"div.mat-mdc-menu-panel.desktop-settings-menu > div.mat-mdc-menu-content\"); for (let content of panels) { if (content.querySelector('[data-linux-desktop-settings=\"1\"]')) continue; let prefAnchor = content.querySelector('[data-test-id=\"personal-intelligence-button\"], [data-test-id=\"desktop-gems-manager-settings-button\"]'); let prefHeader = null; for (let cur = prefAnchor?.previousElementSibling; cur; cur = cur.previousElementSibling) { if (cur.classList?.contains(\"settings-menu-section-header\")) { prefHeader = cur; break; } } if (!prefHeader) { let headers = content.querySelectorAll(\".settings-menu-section-header\"); prefHeader = headers[1] || headers[0] || null; } let tpl = (prefHeader?.nextElementSibling?.matches?.('[role=\"menuitem\"]') ? prefHeader.nextElementSibling : null) || prefAnchor || content.querySelector('[role=\"menuitem\"]'); let label = n.ipcRenderer.sendSync(\"linux:get-desktop-settings-label\", document.documentElement?.lang || navigator.language || \"\") || \"Desktop settings\"; let btn = document.createElement(\"button\"); btn.type = \"button\"; btn.setAttribute(\"role\", \"menuitem\"); btn.setAttribute(\"tabindex\", \"0\"); btn.setAttribute(\"data-linux-desktop-settings\", \"1\"); btn.className = tpl?.className ? tpl.className.replace(/\\bmat-mdc-tooltip-trigger\\b/g, \"\").trim() : \"mat-mdc-menu-item mat-focus-indicator lm-enabled lm-menu-item-theme\"; if (tpl) { for (let attr of tpl.attributes) { if (attr.name.startsWith(\"_ngcontent-\")) btn.setAttribute(attr.name, attr.value); } } let tplText = tpl?.querySelector(\".mat-mdc-menu-item-text\"); let textWrap = tplText ? tplText.cloneNode(!0) : null; if (textWrap) { for (let extra of textWrap.querySelectorAll(\".gem-menu-item-trailing-icon\")) extra.remove(); let lblEl = textWrap.querySelector(\".gem-menu-item-label\"); if (lblEl) { lblEl.textContent = label; } else { let s = document.createElement(\"span\"); s.className = \"gds-body-s gem-menu-item-label\"; s.textContent = label; textWrap.appendChild(s); } let iconEl = textWrap.querySelector(\"gem-icon\"); if (iconEl) { iconEl.removeAttribute(\"fonticonname\"); iconEl.textContent = \"\"; } else { iconEl = document.createElement(\"span\"); iconEl.className = \"gem-menu-item-icon\"; iconEl.style.display = \"inline-flex\"; iconEl.style.alignItems = \"center\"; textWrap.prepend(iconEl); } let svg = document.createElementNS(\"http://www.w3.org/2000/svg\", \"svg\"); svg.setAttribute(\"viewBox\", \"0 -960 960 960\"); svg.setAttribute(\"width\", \"20\"); svg.setAttribute(\"height\", \"20\"); svg.setAttribute(\"fill\", \"currentColor\"); svg.setAttribute(\"aria-hidden\", \"true\"); svg.style.display = \"block\"; svg.style.width = \"20px\"; svg.style.height = \"20px\"; let pathEl = document.createElementNS(\"http://www.w3.org/2000/svg\", \"path\"); pathEl.setAttribute(\"d\", \"M160-240q-33 0-56.5-23.5T80-320v-440q0-33 23.5-56.5T160-840h640q33 0 56.5 23.5T880-760v440q0 33-23.5 56.5T800-240H560v80h80v80H320v-80h80v-80H160Zm0-80h640v-440H160v440Zm0 0v-440 440Z\"); svg.appendChild(pathEl); iconEl.appendChild(svg); btn.appendChild(textWrap); } else { btn.textContent = label; } let ripple = document.createElement(\"div\"); ripple.className = \"mat-ripple mat-mdc-menu-ripple\"; btn.appendChild(ripple); btn.addEventListener(\"click\", ev => { ev.preventDefault(); ev.stopPropagation(); let bd = document.querySelector(\".cdk-overlay-backdrop\"); if (bd) bd.click(); else document.dispatchEvent(new KeyboardEvent(\"keydown\", {key: \"Escape\", bubbles: !0})); n.ipcRenderer.send(\"linux:open-settings\"); }); if (prefHeader) prefHeader.insertAdjacentElement(\"afterend\", btn); else content.prepend(btn); } }; injectDesktopSettings(); if (document.body) { new MutationObserver(() => injectDesktopSettings()).observe(document.body, {childList: !0, subtree: !0}); } })"
   },
   {
     "id": "linux-mainview-bounds-layout",
@@ -816,9 +816,9 @@
     "files": ["src/main.js"],
     "metadata": {"expectedMatches": "1"},
     "rule": {
-      "pattern": "GC(af)"
+      "pattern": "UC(df)"
     },
-    "fix": "GC(af), require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\").initConnectorBridge({setToken: el, clearAccount: jC, onTokenRequest: QC, isAuthenticated: () => Ji !== \"\", onAuthChanged: () => J_()}) : require(\"./linux.cjs\").initConnectorAuth({setToken: el, clearAccount: jC, onTokenRequest: QC, isAuthenticated: () => Ji !== \"\", onAuthChanged: () => J_(), sendSandboxPolicy: p => ZC({cmd: \"SET_SANDBOX_POLICY\", command_sandbox: p.commandSandbox, restrict_file_tools: p.restrictFileTools, browser_tools: p.browserTools, browser_script_tools: p.browserScriptTools, use_antigravity_mcp: p.useAntigravityMcp, file_backups: p.fileBackups})})"
+    "fix": "UC(df), require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\").initConnectorBridge({setToken: Qa, clearAccount: zC, onTokenRequest: YC, isAuthenticated: () => Qi !== \"\", onAuthChanged: () => jy()}) : require(\"./linux.cjs\").initConnectorAuth({setToken: Qa, clearAccount: zC, onTokenRequest: YC, isAuthenticated: () => Qi !== \"\", onAuthChanged: () => jy(), sendSandboxPolicy: p => XC({cmd: \"SET_SANDBOX_POLICY\", command_sandbox: p.commandSandbox, restrict_file_tools: p.restrictFileTools, browser_tools: p.browserTools, browser_script_tools: p.browserScriptTools, use_antigravity_mcp: p.useAntigravityMcp, file_backups: p.fileBackups})})"
   },
   {
     "id": "linux-tasks-auth-fields",
@@ -861,7 +861,7 @@
         "stopBy": "end"
       }
     },
-    "fix": "if (Ji === \"\") await (require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\").authorizeTasks() : require(\"./linux.cjs\").authorizeTasks()); let $R = $HN($T.id), $O = $N ? $JH($T.id) : void 0, $S = $PU(), $A = await $ZU($I);"
+    "fix": "if (Qi === \"\") await (require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\").authorizeTasks() : require(\"./linux.cjs\").authorizeTasks()); let $R = $HN($T.id), $O = $N ? $JH($T.id) : void 0, $S = $PU(), $A = await $ZU($I);"
   },
   {
     "id": "linux-settings-custom-messages",
@@ -884,7 +884,7 @@
     "rule": {
       "pattern": "$K.handleIpc(\"settings:open-windows-update\", $HANDLER)"
     },
-    "fix": "$K.handleIpc(\"settings:open-windows-update\", $HANDLER), $K.handleIpc(\"settings:authorize-tasks\", async ev => { if (!B(ev, G)) return {ok: !1, error: \"Unauthorized.\"}; let auth = require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\"); let res = await auth.authorizeTasks(); await J_(); return {...res, ...auth.connectorAuthFields()}; }), $K.handleIpc(\"settings:disconnect-tasks\", async ev => { if (!B(ev, G)) return {ok: !1, error: \"Unauthorized.\"}; let native = require(\"./linux-auth.cjs\").isNativeSignInEnabled(); if (native) await pi({summonToCursor: !1}); else require(\"./linux.cjs\").clearConnectorAuth(); await J_(); return {ok: !0, ...(native ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\")).connectorAuthFields()}; }), $K.handleIpc(\"settings:set-sandbox-policy\", async (ev, patch) => { if (!B(ev, G)) return {ok: !1, error: \"Unauthorized.\"}; let res = await require(\"./linux.cjs\").setSandboxPolicy(patch); let native = require(\"./linux-auth.cjs\").isNativeSignInEnabled(); if (native && res && res.ok !== !1) { try { let ipcRes = await ZC({cmd: \"SET_SANDBOX_POLICY\", command_sandbox: res.commandSandbox, restrict_file_tools: res.restrictFileTools, browser_tools: res.browserTools, browser_script_tools: res.browserScriptTools, use_antigravity_mcp: res.useAntigravityMcp, file_backups: res.fileBackups}); if (!ipcRes || ipcRes.ok === !1) h.warn(\"connector_ipc\", \"SET_SANDBOX_POLICY did not apply cleanly:\", ipcRes?.error || \"no reply\"); } catch (err) { h.warn(\"connector_ipc\", \"SET_SANDBOX_POLICY failed:\", err?.message || err); } } await J_(); return {...res, ...(native ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\")).connectorAuthFields()}; }), require(\"./linux-userscripts.cjs\").registerSettingsIpc($K, ev => B(ev, G))"
+    "fix": "$K.handleIpc(\"settings:open-windows-update\", $HANDLER), $K.handleIpc(\"settings:authorize-tasks\", async ev => { if (!B(ev, G)) return {ok: !1, error: \"Unauthorized.\"}; let auth = require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\"); let res = await auth.authorizeTasks(); await jy(); return {...res, ...auth.connectorAuthFields()}; }), $K.handleIpc(\"settings:disconnect-tasks\", async ev => { if (!B(ev, G)) return {ok: !1, error: \"Unauthorized.\"}; let native = require(\"./linux-auth.cjs\").isNativeSignInEnabled(); if (native) await vi({summonToCursor: !1}); else require(\"./linux.cjs\").clearConnectorAuth(); await jy(); return {ok: !0, ...(native ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\")).connectorAuthFields()}; }), $K.handleIpc(\"settings:set-sandbox-policy\", async (ev, patch) => { if (!B(ev, G)) return {ok: !1, error: \"Unauthorized.\"}; let res = await require(\"./linux.cjs\").setSandboxPolicy(patch); let native = require(\"./linux-auth.cjs\").isNativeSignInEnabled(); if (native && res && res.ok !== !1) { try { let ipcRes = await XC({cmd: \"SET_SANDBOX_POLICY\", command_sandbox: res.commandSandbox, restrict_file_tools: res.restrictFileTools, browser_tools: res.browserTools, browser_script_tools: res.browserScriptTools, use_antigravity_mcp: res.useAntigravityMcp, file_backups: res.fileBackups}); if (!ipcRes || ipcRes.ok === !1) h.warn(\"connector_ipc\", \"SET_SANDBOX_POLICY did not apply cleanly:\", ipcRes?.error || \"no reply\"); } catch (err) { h.warn(\"connector_ipc\", \"SET_SANDBOX_POLICY failed:\", err?.message || err); } } await jy(); return {...res, ...(native ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\")).connectorAuthFields()}; }), require(\"./linux-userscripts.cjs\").registerSettingsIpc($K, ev => B(ev, G))"
   },
   {
     "id": "linux-settings-preload-authorize-tasks",
@@ -1092,15 +1092,17 @@
     "files": ["src/main.js"],
     "metadata": {"expectedMatches": "1"},
     "rule": {
-      "kind": "function_declaration",
-      "pattern": "function $FN($STATE, $WIN) { $$$BODY }",
+      "pattern": {
+        "context": "class C { update($WIN) { $$$BODY } }",
+        "selector": "method_definition"
+      },
       "all": [
-        {"has": {"pattern": "$STATE.ignoresMouseEvents", "stopBy": "end"}},
+        {"has": {"pattern": "this.ignoresMouseEvents", "stopBy": "end"}},
         {"has": {"pattern": "$WIN.setIgnoreMouseEvents(!0, {forward: !0})", "stopBy": "end"}},
-        {"has": {"pattern": "($STOP_POLL($STATE), $WIN.setIgnoreMouseEvents(!1))", "stopBy": "end"}}
+        {"has": {"pattern": "(this.stopMouseLeavePoll(), $WIN.setIgnoreMouseEvents(!1))", "stopBy": "end"}}
       ]
     },
-    "fix": "function $FN($STATE, $WIN) { if (require(\"./linux.cjs\").isWaylandSession()) { require(\"./linux.cjs\").syncMinichatMouseEvents($WIN, $STATE, () => $STOP_POLL($STATE)); return; } $$$BODY }"
+    "fix": "update($WIN) { if (require(\"./linux.cjs\").isWaylandSession()) { require(\"./linux.cjs\").syncMinichatMouseEvents($WIN, this, () => this.stopMouseLeavePoll()); return; } $$$BODY }"
   },
   {
     "id": "linux-restore-focus-only-when-focused",
@@ -1156,7 +1158,7 @@
       "kind": "arrow_function",
       "pattern": "async () => { let $R = $YR(\"startup_or_refresh\"); $OS = $R; let $S = Date.now(), $INFO = $FE?.getActiveAccountInfo?.() ?? $FE?.getRuntimeAuthInfo?.()?.accountInfo, $EXP = Number($INFO?.signinCookiesExpirationTimeMs), $HAD_COOKIES = $INFO?.hasSigninCookies !== !1 && Number.isFinite($EXP) && $EXP > $S, $A = !1; for (let $L = 1; $L <= $SB; $L++) { $$$LOOP } if (!$I()) { if ($NU({trigger: $R, overlayVisible: $SE, ok: $A, stoppedOnPrecondition: !$A && $FU === $AB, lastCause: $DA, durationMs: Date.now() - $S}), !$A) { $LOG.warn(\"sign_in\", \"Cookie exchange failed after retry\"), $PT = $SE, $FAIL(\"cookie_exchange_failed\"); return } if ($UU = !1, $Z && !$Z.isDestroyed()) if ($JR = !1, $SE && typeof $Z.on == \"function\") $DB($Z), $HE(), $FT(), $II($Z); else { let $F = $SE; $F && $EA(), $CU(), $FT(), $II($Z), !$F && !$HAD_COOKIES && !$MC_VIS() && $MC_RELOAD() } else { let $F = $SE; $F && $EA(), $CU(), $FT(), $JR = !0, !$F && !$HAD_COOKIES && !$MC_VIS() && $MC_RELOAD() } } }"
     },
-    "fix": "async () => { let _bg = require(\"./linux-auth.cjs\").consumeProactiveCookieRefresh(), $R = $YR(\"startup_or_refresh\"); $OS = $R; _bg || RU(); let $S = Date.now(), $INFO = $FE?.getActiveAccountInfo?.() ?? $FE?.getRuntimeAuthInfo?.()?.accountInfo, $EXP = Number($INFO?.signinCookiesExpirationTimeMs), $HAD_COOKIES = $INFO?.hasSigninCookies !== !1 && Number.isFinite($EXP) && $EXP > $S, $A = !1; for (let $L = 1; $L <= $SB; $L++) { $$$LOOP } if (!$I()) { if ($NU({trigger: $R, overlayVisible: $SE, ok: $A, stoppedOnPrecondition: !$A && $FU === $AB, lastCause: $DA, durationMs: Date.now() - $S}), !$A) { $LOG.warn(\"sign_in\", \"Cookie exchange failed after retry\"), $PT = $SE, $FAIL(\"cookie_exchange_failed\"), require(\"./linux-auth.cjs\").notifyCookieExchangeFailed(_bg); return } let _silent = _bg && !$SE && $R === \"startup_or_refresh\"; $UU = !1; if ($Z && !$Z.isDestroyed()) { $JR = !1; if ($SE && typeof $Z.on == \"function\") { $DB($Z), $HE(), $FT(), $II($Z); } else { let _u = typeof $Z.getURL == \"function\" ? $Z.getURL() : \"\"; let _keep = _silent && $t(_u) && !e9(_u), $F = $SE; $F && $EA(), $CU(), $FT(), _keep || $II($Z); ((!_silent && !$F && !$HAD_COOKIES && !$MC_VIS()) || (_silent && !$MC_VIS() && zP() === \"initial\")) && $MC_RELOAD(); } } else { let $F = $SE; $F && $EA(), $CU(), $FT(), _silent || ($JR = !0); ((!_silent && !$F && !$HAD_COOKIES && !$MC_VIS()) || (_silent && !$MC_VIS() && zP() === \"initial\")) && $MC_RELOAD(); } } }"
+    "fix": "async () => { let _bg = require(\"./linux-auth.cjs\").consumeProactiveCookieRefresh(), $R = $YR(\"startup_or_refresh\"); $OS = $R; _bg || EU(); let $S = Date.now(), $INFO = $FE?.getActiveAccountInfo?.() ?? $FE?.getRuntimeAuthInfo?.()?.accountInfo, $EXP = Number($INFO?.signinCookiesExpirationTimeMs), $HAD_COOKIES = $INFO?.hasSigninCookies !== !1 && Number.isFinite($EXP) && $EXP > $S, $A = !1; for (let $L = 1; $L <= $SB; $L++) { $$$LOOP } if (!$I()) { if ($NU({trigger: $R, overlayVisible: $SE, ok: $A, stoppedOnPrecondition: !$A && $FU === $AB, lastCause: $DA, durationMs: Date.now() - $S}), !$A) { $LOG.warn(\"sign_in\", \"Cookie exchange failed after retry\"), $PT = $SE, $FAIL(\"cookie_exchange_failed\"), require(\"./linux-auth.cjs\").notifyCookieExchangeFailed(_bg); return } let _silent = _bg && !$SE && $R === \"startup_or_refresh\"; $UU = !1; if ($Z && !$Z.isDestroyed()) { $JR = !1; if ($SE && typeof $Z.on == \"function\") { $DB($Z), $HE(), $FT(), $II($Z); } else { let _u = typeof $Z.getURL == \"function\" ? $Z.getURL() : \"\"; let _keep = _silent && Xt(_u) && !s9(_u), $F = $SE; $F && $EA(), $CU(), $FT(), _keep || $II($Z); ((!_silent && !$F && !$HAD_COOKIES && !$MC_VIS()) || (_silent && !$MC_VIS() && WP() === \"initial\")) && $MC_RELOAD(); } } else { let $F = $SE; $F && $EA(), $CU(), $FT(), _silent || ($JR = !0); ((!_silent && !$F && !$HAD_COOKIES && !$MC_VIS()) || (_silent && !$MC_VIS() && WP() === \"initial\")) && $MC_RELOAD(); } } }"
   },
   {
     "id": "linux-turn-lifecycle-republish-on-start",
@@ -1208,14 +1210,14 @@
     "files": ["src/main.js"],
     "metadata": {"expectedMatches": "1"},
     "rule": {
-      "pattern": "$T.webContents.on(\"render-process-gone\", ($E, $N) => { $RH($STATE, $DEPS, $T, $N) })",
+      "pattern": "$T.webContents.on(\"render-process-gone\", ($E, $N) => { $ST.handleRenderProcessGone($T, $N) })",
       "inside": {
         "kind": "function_declaration",
-        "has": {"pattern": "$STATE.isMouseButtonDown", "stopBy": "end"},
+        "has": {"pattern": "$GEO.setMouseButtonDown(!0)", "stopBy": "end"},
         "stopBy": "end"
       }
     },
-    "fix": "$T.webContents.on(\"render-process-gone\", ($E, $N) => { $RH($STATE, $DEPS, $T, $N) }), require(\"./linux.cjs\").attachMinichatContextMenu($T, params => j7(params, $T.webContents, () => { $T.isDestroyed() || $T.webContents.isDestroyed() || $T.webContents.reloadIgnoringCache(); }), delta => { $STATE.activeNativeDialogCount = Math.max(0, $STATE.activeNativeDialogCount + delta); })"
+    "fix": "$T.webContents.on(\"render-process-gone\", ($E, $N) => { $ST.handleRenderProcessGone($T, $N) }), require(\"./linux.cjs\").attachMinichatContextMenu($T, params => Z7(params, $T.webContents, () => { $T.isDestroyed() || $T.webContents.isDestroyed() || $T.webContents.reloadIgnoringCache(); }), delta => { E.activeNativeDialogCount = Math.max(0, E.activeNativeDialogCount + delta); })"
   },
   {
     "id": "linux-cdp-configure",
