@@ -269,7 +269,20 @@ async function fetchWithTimeout(url, options, timeoutMs) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   timer.unref?.();
   try {
-    return await fetch(url, {
+    const electron = getElectron();
+    if (
+      electron?.app &&
+      typeof electron.app.whenReady === 'function' &&
+      typeof electron.app.isReady === 'function' &&
+      !electron.app.isReady()
+    ) {
+      await electron.app.whenReady();
+    }
+    const fetchImpl =
+      electron?.app?.isReady?.() && typeof electron?.net?.fetch === 'function'
+        ? (u, opts) => electron.net.fetch(u, {credentials: 'omit', ...opts})
+        : fetch;
+    return await fetchImpl(url, {
       ...options,
       signal: controller.signal,
     });

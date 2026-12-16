@@ -1,0 +1,70 @@
+name: Build ARM64
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    env:
+      GOCACHE: ${{ github.workspace }}/.tmp/cache/go-cache
+      GOMODCACHE: ${{ github.workspace }}/.tmp/cache/go-mod
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            7zip p7zip-full dpkg-dev rpm squashfs-tools libatspi2.0-dev libglib2.0-dev curl unzip
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: gemini-desktop-bin/connector/go.mod
+          cache-dependency-path: |
+            gemini-desktop-bin/connector/go.mod
+            gemini-desktop-bin/connector/go.sum
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install asar and ast-grep
+        run: npm install -g @electron/asar @ast-grep/cli
+
+      - name: Patch build.sh for ARM64 (aarch64)
+        run: |
+          sed -i \
+            -e 's/runtime-x86_64/runtime-aarch64/g' \
+            -e 's/CARCH=x86_64/CARCH=aarch64/g' \
+            -e 's/linux-x64\.zip/linux-arm64.zip/g' \
+            -e 's/Architecture: amd64/Architecture: arm64/g' \
+            -e 's/_amd64\.deb/_arm64.deb/g' \
+            -e 's/x86_64/aarch64/g' \
+            scripts/build.sh
+          bash -n scripts/build.sh
+
+      - name: Build ARM64 rpm, deb, and AppImage
+        run: bash scripts/build.sh rpm deb appimage
+
+      - name: Upload ARM64 packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages-arm64
+          path: |
+            dist/*.rpm
+            dist/*.deb
+            dist/*.AppImage
+          if-no-files-found: error

@@ -176,7 +176,7 @@ func BuildBwrapArgs(cfg SandboxConfig, wd string) []string {
 
 	roCandidates := []string{
 		"/usr", "/bin", "/sbin", "/lib", "/lib64",
-		"/etc/ssl", "/etc/ca-certificates", "/etc/alternatives",
+		"/etc/ssl", "/etc/ca-certificates", "/etc/pki", "/etc/crypto-policies", "/etc/alternatives",
 		"/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d",
 	}
 	if cfg.AllowNetwork {
