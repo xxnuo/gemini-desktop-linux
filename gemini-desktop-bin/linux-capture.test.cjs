@@ -33,36 +33,53 @@ function image(value) {
   };
 }
 
-test('Wayland list refreshes never open the picker, including during capture', async t => {
-  const getSources = t.mock.fn(async () => [{id: 'screen:0:0', thumbnail: image('AAAA')}]);
+function createFrame() {
+  const document = {querySelector: selector => selector === 'window-picker' ? document.panel : null};
+  return {
+    open() { document.panel = {dataset: {}}; },
+    close() { document.panel = null; },
+    executeJavaScript: async code => require('node:vm').runInNewContext(code, {document}),
+  };
+}
+
+test('opening a new picker switches from a screen to a window, polling never prompts', async t => {
+  const frame = createFrame();
+  const results = [
+    [{id: 'screen:0:0', name: 'Monitor', thumbnail: image('AAAA')}],
+    [{id: 'window:3:0', name: 'Editor', thumbnail: image('BBBB')}],
+  ];
+  const getSources = t.mock.fn(async () => results.shift());
   const linux = loadCapture(t, getSources);
-  const [source] = await linux.listWindowSources();
-  const refreshed = await linux.listWindowSources();
-  assert.equal(getSources.mock.callCount(), 0);
-  assert.deepEqual(refreshed, [source]);
-  const pending = linux.captureWindowSource(source.id);
-  const refresh = linux.listWindowSources();
-  await assert.rejects(linux.captureWindowSource(source.id), /already in progress/);
-  assert.deepEqual(await refresh, [source]);
-  assert.equal(await pending, 'data:image/png;base64,AAAA');
+  assert.deepEqual(await linux.listWindowSources(frame), []);
+  frame.open();
+  const [first] = await linux.listWindowSources(frame);
+  assert.equal(first.thumbnailDataUrl, 'data:image/png;base64,AAAA');
+  assert.deepEqual(await linux.listWindowSources(frame), [first]);
+  frame.close();
+  assert.deepEqual(await linux.listWindowSources(frame), [first]);
   assert.equal(getSources.mock.callCount(), 1);
+  frame.open();
+  const [second] = await linux.listWindowSources(frame);
+  assert.notEqual(second.id, first.id);
+  assert.equal(second.name, 'Editor');
+  frame.close();
+  assert.deepEqual(await linux.listWindowSources(frame), [second]);
+  await assert.rejects(linux.captureWindowSource(frame, first.id));
+  await assert.rejects(linux.captureWindowSource(createFrame(), second.id));
+  assert.equal(await linux.captureWindowSource(frame, second.id), 'data:image/png;base64,BBBB');
+  await assert.rejects(linux.captureWindowSource(frame, second.id));
+  assert.equal(getSources.mock.callCount(), 2);
 });
 
-test('Wayland never picks an arbitrary screen when the backend enumerates multiple sources', async t => {
-  const linux = loadCapture(t, async () => [
-    {id: 'screen:0:0', thumbnail: image('AAAA')},
-    {id: 'screen:1:0', thumbnail: image('BBBB')},
-  ]);
-  const [source] = await linux.listWindowSources();
-  await assert.rejects(linux.captureWindowSource(source.id), /multiple sources/);
-});
-
-test('Wayland rejects unknown sources and never reuses a previous screenshot on cancellation', async t => {
-  const results = [[{thumbnail: image('AAAA')}], [], [{thumbnail: image('BBBB')}]];
+test('cancellation and ambiguous results never select a different screen', async t => {
+  const frame = createFrame();
+  const results = [[], [{thumbnail: image('AAAA')}, {thumbnail: image('BBBB')}], [{thumbnail: image('CCCC')}]];
   const linux = loadCapture(t, async () => results.shift());
-  const [source] = await linux.listWindowSources();
-  await assert.rejects(linux.captureWindowSource('window:123:0'), /Invalid window source/);
-  assert.equal(await linux.captureWindowSource(source.id), 'data:image/png;base64,AAAA');
-  await assert.rejects(linux.captureWindowSource(source.id));
-  assert.equal(await linux.captureWindowSource(source.id), 'data:image/png;base64,BBBB');
+  frame.open();
+  assert.deepEqual(await linux.listWindowSources(frame), []);
+  frame.open();
+  assert.deepEqual(await linux.listWindowSources(frame), []);
+  frame.open();
+  const [source] = await linux.listWindowSources(frame);
+  assert.equal(await linux.captureWindowSource(frame, source.id), 'data:image/png;base64,CCCC');
 });

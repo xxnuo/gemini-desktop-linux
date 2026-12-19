@@ -1875,7 +1875,8 @@ function initConnectorAuth(hooks) {
 
 const WINDOW_CAPTURE_MAX_EDGE = 2560;
 const WINDOW_CAPTURE_FALLBACK_SIZE = {width: 1920, height: 1080};
-const WAYLAND_PICKER_ID = 'window:900001:0';
+const waylandSelections = new WeakMap();
+let nextWaylandSourceId = 900000;
 let windowCaptureInProgress = false;
 
 function computeCaptureSize() {
@@ -1910,21 +1911,19 @@ function nativeImageToDataUrl(img) {
   }
 }
 
-// On Wayland getSources() opens the system picker. Gemini polls the list,
-// so expose a stable launcher and wait for an explicit capture request.
-async function listWindowSources() {
-  const dict = LINUX_SETTINGS_MESSAGES[resolveLocale()] || LINUX_SETTINGS_MESSAGES.en;
-  const icon = nativeImage.createFromPath(path.join(__dirname, '../assets/icon.png'));
-  return [{
-    id: WAYLAND_PICKER_ID,
-    name: dict.linux_capture_choose_source,
-    thumbnailDataUrl: nativeImageToDataUrl(icon.resize({width: 96, height: 96})),
-  }];
-}
+// The picker, background refresh and pre-send validation all use the same
+// IPC call. Only a newly opened picker should request portal permission.
+async function listWindowSources(frame) {
+  if (!frame) return [];
+  const opened = await frame.executeJavaScript(`(() => {
+    const panel = document.querySelector('window-picker');
+    if (!panel || panel.dataset.geminiPortalRequested) return false;
+    panel.dataset.geminiPortalRequested = '1';
+    return true;
+  })()`);
+  const current = waylandSelections.get(frame);
+  if (!opened || windowCaptureInProgress) return current ? [current.source] : [];
 
-async function captureWindowSource(exposedId) {
-  if (exposedId !== WAYLAND_PICKER_ID) throw new Error('Invalid window source.');
-  if (windowCaptureInProgress) throw new Error('A window capture is already in progress.');
   windowCaptureInProgress = true;
   try {
     const sources = await desktopCapturer.getSources({
@@ -1932,14 +1931,37 @@ async function captureWindowSource(exposedId) {
       thumbnailSize: computeCaptureSize(),
       fetchWindowIcons: false,
     });
-    // PipeWire returns one user-selected source. Never guess on other backends.
-    if (sources.length > 1) throw new Error('Capture backend returned multiple sources.');
-    const png = nativeImageToDataUrl(sources[0]?.thumbnail);
-    if (!png) throw new Error('No screen or window captured.');
-    return png;
+    if (sources.length !== 1) return [];
+    const {thumbnail, name} = sources[0];
+    const png = nativeImageToDataUrl(thumbnail);
+    if (!png) return [];
+    const dict = LINUX_SETTINGS_MESSAGES[resolveLocale()] || LINUX_SETTINGS_MESSAGES.en;
+    const source = {
+      id: `window:${++nextWaylandSourceId}:0`,
+      name: name?.trim() || dict.linux_capture_choose_source,
+      thumbnailDataUrl: nativeImageToDataUrl(thumbnail.resize({width: 320})),
+    };
+    // Bind the exact previewed snapshot to its requesting frame and consume it once.
+    const entry = {source, png};
+    waylandSelections.set(frame, entry);
+    const expiry = setTimeout(() => {
+      if (waylandSelections.get(frame) === entry) waylandSelections.delete(frame);
+    }, 5 * 60_000);
+    expiry.unref();
+    entry.expiry = expiry;
+    if (current) clearTimeout(current.expiry);
+    return [source];
   } finally {
     windowCaptureInProgress = false;
   }
+}
+
+async function captureWindowSource(frame, id) {
+  const entry = waylandSelections.get(frame);
+  if (!entry || entry.source.id !== id) throw new Error('Invalid window source.');
+  clearTimeout(entry.expiry);
+  waylandSelections.delete(frame);
+  return entry.png;
 }
 
 module.exports = {

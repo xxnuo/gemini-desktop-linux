@@ -1094,11 +1094,9 @@
     "files": ["src/main.js"],
     "metadata": {"expectedMatches": "1"},
     "rule": {
-      "kind": "function_declaration",
-      "pattern": "async function $FN() { $$$BODY }",
-      "has": {"pattern": "\"Listed shareable windows:\"", "stopBy": "end"}
+      "pattern": "$EL.ipcMain.handle($CHANNEL, async $E => { $$$CHECKS\nreturn $AUTH($E) ? $LIST() : [] })"
     },
-    "fix": "async function $FN() { if (require(\"./linux.cjs\").isWaylandSession()) return require(\"./linux.cjs\").listWindowSources(); $$$BODY }"
+    "fix": "$EL.ipcMain.handle($CHANNEL, async $E => { $$$CHECKS\nif (!$AUTH($E)) return []; const linux = require(\"./linux.cjs\"); return linux.isWaylandSession() ? linux.listWindowSources($E.senderFrame) : $LIST(); })"
   },
   {
     "id": "linux-window-capture-grab",
@@ -1106,11 +1104,9 @@
     "files": ["src/main.js"],
     "metadata": {"expectedMatches": "1"},
     "rule": {
-      "kind": "function_declaration",
-      "pattern": "async function $FN($ID) { $$$BODY }",
-      "has": {"pattern": "\"A window capture is already in progress.\"", "stopBy": "end"}
+      "pattern": "$EL.ipcMain.handle($CHANNEL, async ($E, $ID) => { $$$CHECKS\nreturn $GRAB($ID) })"
     },
-    "fix": "async function $FN($ID) { if (require(\"./linux.cjs\").isWaylandSession()) return require(\"./linux.cjs\").captureWindowSource($ID); $$$BODY }"
+    "fix": "$EL.ipcMain.handle($CHANNEL, async ($E, $ID) => { $$$CHECKS\nconst linux = require(\"./linux.cjs\"); return linux.isWaylandSession() ? linux.captureWindowSource($E.senderFrame, $ID) : $GRAB($ID); })"
   },
   {
     "id": "linux-minichat-mouse-events",
