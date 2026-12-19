@@ -464,6 +464,7 @@ cmd_test() {
     node --check "$builtin"
   done
   node --test "${SRC_DIR}/linux-userscripts.test.cjs"
+  node --test "${SRC_DIR}/linux-capture.test.cjs"
   node --test "${SRC_DIR}/linux-render-throttle.test.cjs"
   node --test "${SRC_DIR}/linux-whats-new.test.cjs"
   if command -v uv >/dev/null 2>&1; then

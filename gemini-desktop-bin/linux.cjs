@@ -1360,8 +1360,7 @@ const LINUX_SETTINGS_MESSAGES = {
     linux_tray_devtools: 'Open DevTools',
     linux_tray_disable_all_scripts: 'Disable all scripts',
     linux_tray_stop_cua: 'Stop computer control',
-    linux_capture_entire_screen: 'Entire screen',
-    linux_capture_shared_source: 'Shared screen or window',
+    linux_capture_choose_source: 'Choose a screen or window',
   },
   zh_CN: {
     linux_tasks_auth_label: 'Google 任务授权',
@@ -1397,8 +1396,7 @@ const LINUX_SETTINGS_MESSAGES = {
     settings_computer_use_label: '控制电脑',
     settings_computer_use_desc: '允许 Gemini 在任务期间查看你的屏幕、点击、输入和打开应用。',
     settings_computer_use_toggle_error: '无法更新电脑控制设置。请确认已登录且当前会话支持 X11 或 Wayland。',
-    linux_capture_entire_screen: '整个屏幕',
-    linux_capture_shared_source: '共享的屏幕或窗口',
+    linux_capture_choose_source: '选择屏幕或窗口',
   },
   zh_TW: {
     linux_tasks_auth_label: 'Google 任務授權',
@@ -1434,8 +1432,7 @@ const LINUX_SETTINGS_MESSAGES = {
     settings_computer_use_label: '控制電腦',
     settings_computer_use_desc: '允許 Gemini 在任務期間檢視你的螢幕、點擊、輸入與開啟應用程式。',
     settings_computer_use_toggle_error: '無法更新電腦控制設定。請確認已登入且目前工作階段支援 X11 或 Wayland。',
-    linux_capture_entire_screen: '整個螢幕',
-    linux_capture_shared_source: '共用的螢幕或視窗',
+    linux_capture_choose_source: '選擇螢幕或視窗',
   },
   ja: {
     linux_tasks_auth_label: 'Google タスク認証',
@@ -1468,8 +1465,7 @@ const LINUX_SETTINGS_MESSAGES = {
     linux_tray_devtools: '開発者ツールを開く',
     linux_tray_disable_all_scripts: 'すべてのスクリプトを無効化',
     linux_tray_stop_cua: 'PC操作を停止',
-    linux_capture_entire_screen: '画面全体',
-    linux_capture_shared_source: '共有画面またはウィンドウ',
+    linux_capture_choose_source: '画面またはウィンドウを選択',
   },
   ko: {
     linux_tasks_auth_label: 'Google 작업 인증',
@@ -1502,8 +1498,7 @@ const LINUX_SETTINGS_MESSAGES = {
     linux_tray_devtools: '개발자 도구 열기',
     linux_tray_disable_all_scripts: '모든 스크립트 비활성화',
     linux_tray_stop_cua: '컴퓨터 제어 중지',
-    linux_capture_entire_screen: '전체 화면',
-    linux_capture_shared_source: '공유 화면 또는 창',
+    linux_capture_choose_source: '화면 또는 창 선택',
   },
 };
 
@@ -1878,14 +1873,9 @@ function initConnectorAuth(hooks) {
 
 // --- Linux Wayland Screen & Window Capture (xdg-desktop-portal + PipeWire) ---
 
-const WINDOW_THUMBNAIL_SIZE = {width: 320, height: 200};
 const WINDOW_CAPTURE_MAX_EDGE = 2560;
 const WINDOW_CAPTURE_FALLBACK_SIZE = {width: 1920, height: 1080};
-const WINDOW_CAPTURE_MAX_SOURCES = 50;
-const WAYLAND_CAPTURE_CACHE_MS = 15_000;
-
-const captureSourceRegistry = new Map();
-let nextSyntheticSourceId = 900000;
+const WAYLAND_PICKER_ID = 'window:900001:0';
 let windowCaptureInProgress = false;
 
 function computeCaptureSize() {
@@ -1920,129 +1910,32 @@ function nativeImageToDataUrl(img) {
   }
 }
 
-function nativeImageToThumbnailDataUrl(img, maxW = WINDOW_THUMBNAIL_SIZE.width, maxH = WINDOW_THUMBNAIL_SIZE.height) {
-  if (!img) return '';
-  try {
-    if (img.isEmpty()) return '';
-    const size = img.getSize();
-    if (!size || size.width <= 0 || size.height <= 0) return '';
-    if (size.width <= maxW && size.height <= maxH) {
-      return img.toDataURL();
-    }
-    const scale = Math.min(maxW / size.width, maxH / size.height);
-    const width = Math.max(1, Math.round(size.width * scale));
-    const height = Math.max(1, Math.round(size.height * scale));
-    return img.resize({width, height}).toDataURL();
-  } catch {
-    return '';
-  }
-}
-
-function defaultCaptureName(rawId, index) {
-  const dict = LINUX_SETTINGS_MESSAGES[resolveLocale()] || LINUX_SETTINGS_MESSAGES.en;
-  if (String(rawId || '').startsWith('screen:')) {
-    return `${dict.linux_capture_entire_screen}${index > 0 ? ` ${index + 1}` : ''}`;
-  }
-  return dict.linux_capture_shared_source;
-}
-
-function pruneCaptureRegistry(keepIds) {
-  for (const [id, entry] of captureSourceRegistry) {
-    if (!keepIds.has(id)) {
-      entry.fullDataUrl = '';
-    }
-  }
-  while (captureSourceRegistry.size > 64) {
-    const oldestKey = captureSourceRegistry.keys().next().value;
-    if (oldestKey === undefined) break;
-    if (keepIds.has(oldestKey) && captureSourceRegistry.size <= keepIds.size) break;
-    captureSourceRegistry.delete(oldestKey);
-  }
-}
-
+// On Wayland getSources() opens the system picker. Gemini polls the list,
+// so expose a stable launcher and wait for an explicit capture request.
 async function listWindowSources() {
-  const result = [];
-  let sources;
+  const dict = LINUX_SETTINGS_MESSAGES[resolveLocale()] || LINUX_SETTINGS_MESSAGES.en;
+  const icon = nativeImage.createFromPath(path.join(__dirname, '../assets/icon.png'));
+  return [{
+    id: WAYLAND_PICKER_ID,
+    name: dict.linux_capture_choose_source,
+    thumbnailDataUrl: nativeImageToDataUrl(icon.resize({width: 96, height: 96})),
+  }];
+}
+
+async function captureWindowSource(exposedId) {
+  if (exposedId !== WAYLAND_PICKER_ID) throw new Error('Invalid window source.');
+  if (windowCaptureInProgress) throw new Error('A window capture is already in progress.');
+  windowCaptureInProgress = true;
   try {
-    sources = await desktopCapturer.getSources({
+    const sources = await desktopCapturer.getSources({
       types: ['screen', 'window'],
       thumbnailSize: computeCaptureSize(),
       fetchWindowIcons: false,
     });
-  } catch (err) {
-    console.warn('[linux] window_capture: Wayland getSources failed:', err?.message || err);
-    return [];
-  }
-
-  for (const src of sources) {
-    const fullDataUrl = nativeImageToDataUrl(src.thumbnail);
-    if (!fullDataUrl) {
-      console.warn('[linux] window_capture: skipping Wayland source with empty thumbnail:', src.id, src.name);
-      continue;
-    }
-    const thumbnailDataUrl = nativeImageToThumbnailDataUrl(src.thumbnail, WINDOW_THUMBNAIL_SIZE.width, WINDOW_THUMBNAIL_SIZE.height);
-    if (!thumbnailDataUrl) continue;
-
-    const exposedId = `window:${++nextSyntheticSourceId}:0`;
-    const name = (typeof src.name === 'string' ? src.name.trim() : '') || defaultCaptureName(src.id, result.length);
-    const appIconDataUrl = nativeImageToDataUrl(src.appIcon);
-
-    captureSourceRegistry.set(exposedId, {
-      rawId: src.id,
-      fullDataUrl,
-      capturedAtMs: Date.now(),
-      consumed: false,
-    });
-    result.push({
-      id: exposedId,
-      name,
-      thumbnailDataUrl,
-      ...(appIconDataUrl ? {appIconDataUrl} : {}),
-    });
-    if (result.length >= WINDOW_CAPTURE_MAX_SOURCES) break;
-  }
-
-  if (result.length > 0) {
-    pruneCaptureRegistry(new Set(result.map(item => item.id)));
-  }
-  return result;
-}
-
-async function captureWindowSource(exposedId) {
-  if (typeof exposedId !== 'string') throw new Error('Invalid window source.');
-  const entry = captureSourceRegistry.get(exposedId);
-  if (!entry) throw new Error('Invalid window source.');
-
-  if (windowCaptureInProgress) {
-    throw new Error('A window capture is already in progress.');
-  }
-  windowCaptureInProgress = true;
-  try {
-    if (entry.fullDataUrl && (!entry.consumed || Date.now() - entry.capturedAtMs < WAYLAND_CAPTURE_CACHE_MS)) {
-      entry.consumed = true;
-      return entry.fullDataUrl;
-    }
-    let sources;
-    try {
-      sources = await desktopCapturer.getSources({
-        types: ['screen', 'window'],
-        thumbnailSize: computeCaptureSize(),
-        fetchWindowIcons: false,
-      });
-    } catch (err) {
-      console.warn('[linux] window_capture: Wayland capture failed:', err?.message || err);
-      throw new Error('Failed to capture window.');
-    }
-    const matched =
-      sources.find(s => s.id === entry.rawId && nativeImageToDataUrl(s.thumbnail)) ||
-      sources.find(s => nativeImageToDataUrl(s.thumbnail));
-    const png = nativeImageToDataUrl(matched?.thumbnail);
-    if (!png) {
-      throw new Error('Window is no longer available.');
-    }
-    entry.fullDataUrl = png;
-    entry.capturedAtMs = Date.now();
-    entry.consumed = true;
+    // PipeWire returns one user-selected source. Never guess on other backends.
+    if (sources.length > 1) throw new Error('Capture backend returned multiple sources.');
+    const png = nativeImageToDataUrl(sources[0]?.thumbnail);
+    if (!png) throw new Error('No screen or window captured.');
     return png;
   } finally {
     windowCaptureInProgress = false;
