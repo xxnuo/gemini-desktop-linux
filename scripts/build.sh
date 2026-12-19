@@ -178,6 +178,8 @@ stage_app() {
   cp -a "${patched}/app" "$app_dir"
 
   install -Dm644 "${SRC_DIR}/linux.cjs" "${app_dir}/src/linux.cjs"
+  install -Dm644 "${SRC_DIR}/linux-capture.cjs" "${app_dir}/src/linux-capture.cjs"
+  install -Dm644 "${SRC_DIR}/linux-capture.py" "${app_dir}/src/linux-capture.py"
   install -Dm644 "${SRC_DIR}/linux-auth.cjs" "${app_dir}/src/linux-auth.cjs"
   install -Dm644 "${SRC_DIR}/linux-userscripts.cjs" "${app_dir}/src/linux-userscripts.cjs"
   install -Dm644 "${SRC_DIR}/linux-settings-userscripts.js" "${app_dir}/src/settings/linux-settings-userscripts.js"
@@ -220,6 +222,7 @@ stage_app() {
 
   node --check "${app_dir}/src/main.js"
   node --check "${app_dir}/src/linux.cjs"
+  node --check "${app_dir}/src/linux-capture.cjs"
   node --check "${app_dir}/src/linux-auth.cjs"
   node --check "${app_dir}/src/linux-userscripts.cjs"
   node --check "${app_dir}/src/settings/linux-settings-userscripts.js"
@@ -451,6 +454,7 @@ cmd_test() {
   echo "Checking JS syntax..."
   node --check "${SRC_DIR}/prepare.cjs"
   node --check "${SRC_DIR}/linux.cjs"
+  node --check "${SRC_DIR}/linux-capture.cjs"
   node --check "${SRC_DIR}/linux-auth.cjs"
   node --check "${SRC_DIR}/linux-userscripts.cjs"
   node --check "${SRC_DIR}/linux-settings-userscripts.js"
@@ -685,7 +689,7 @@ cmd_arch() {
       --exclude='gemini-desktop-bin/*.crx3' \
       --exclude='gemini-desktop-bin/*.tar.gz' \
       --exclude='gemini-desktop-bin/*.pkg.tar.*' \
-      -cf - README.md gemini-desktop-bin | tar -C "$local_src" -xf -
+      -cf - README.md gemini-desktop-bin userscripts | tar -C "$local_src" -xf -
 
     node -e '
 const fs = require("node:fs");
@@ -774,7 +778,7 @@ Maintainer: xxnuo <alexcheery5@gmail.com>
 Homepage: ${PKGURL}
 Installed-Size: ${installed_size}
 Depends: libatspi2.0-0t64 | libatspi2.0-0, libglib2.0-0t64 | libglib2.0-0, libgtk-3-0t64 | libgtk-3-0, libnss3, libasound2t64 | libasound2, libxss1, libxtst6, libgbm1, libdrm2, libnotify4, libsecret-1-0, xdg-utils, hicolor-icon-theme
-Recommends: bubblewrap, xdg-desktop-portal, pipewire
+Recommends: bubblewrap, xdg-desktop-portal, pipewire, python3-gi, gir1.2-gst-plugins-base-1.0, gstreamer1.0-pipewire, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
 Provides: gemini-desktop
 Conflicts: gemini-desktop, gemini-desktop-bin
 Description: ${PKGDESC}
@@ -896,6 +900,10 @@ Requires:       hicolor-icon-theme
 Recommends:     bubblewrap
 Recommends:     xdg-desktop-portal
 Recommends:     pipewire
+Recommends:     python3-gobject
+Recommends:     pipewire-gstreamer
+Recommends:     gstreamer1-plugins-base
+Recommends:     gstreamer1-plugins-good
 Provides:       gemini-desktop
 Conflicts:      gemini-desktop
 Conflicts:      gemini-desktop-bin

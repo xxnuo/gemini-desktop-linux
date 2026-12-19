@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 'use strict';
 
-const {app, BaseWindow, Menu, Tray, desktopCapturer, globalShortcut, nativeImage, screen, shell, dialog, webContents} = require('electron');
+const {app, BaseWindow, Menu, Tray, globalShortcut, nativeImage, screen, shell, dialog, webContents} = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -1360,7 +1360,8 @@ const LINUX_SETTINGS_MESSAGES = {
     linux_tray_devtools: 'Open DevTools',
     linux_tray_disable_all_scripts: 'Disable all scripts',
     linux_tray_stop_cua: 'Stop computer control',
-    linux_capture_choose_source: 'Choose a screen or window',
+    linux_capture_screen: 'Screen',
+    linux_capture_window: 'Window',
   },
   zh_CN: {
     linux_tasks_auth_label: 'Google 任务授权',
@@ -1396,7 +1397,8 @@ const LINUX_SETTINGS_MESSAGES = {
     settings_computer_use_label: '控制电脑',
     settings_computer_use_desc: '允许 Gemini 在任务期间查看你的屏幕、点击、输入和打开应用。',
     settings_computer_use_toggle_error: '无法更新电脑控制设置。请确认已登录且当前会话支持 X11 或 Wayland。',
-    linux_capture_choose_source: '选择屏幕或窗口',
+    linux_capture_screen: '屏幕',
+    linux_capture_window: '窗口',
   },
   zh_TW: {
     linux_tasks_auth_label: 'Google 任務授權',
@@ -1432,7 +1434,8 @@ const LINUX_SETTINGS_MESSAGES = {
     settings_computer_use_label: '控制電腦',
     settings_computer_use_desc: '允許 Gemini 在任務期間檢視你的螢幕、點擊、輸入與開啟應用程式。',
     settings_computer_use_toggle_error: '無法更新電腦控制設定。請確認已登入且目前工作階段支援 X11 或 Wayland。',
-    linux_capture_choose_source: '選擇螢幕或視窗',
+    linux_capture_screen: '螢幕',
+    linux_capture_window: '視窗',
   },
   ja: {
     linux_tasks_auth_label: 'Google タスク認証',
@@ -1465,7 +1468,8 @@ const LINUX_SETTINGS_MESSAGES = {
     linux_tray_devtools: '開発者ツールを開く',
     linux_tray_disable_all_scripts: 'すべてのスクリプトを無効化',
     linux_tray_stop_cua: 'PC操作を停止',
-    linux_capture_choose_source: '画面またはウィンドウを選択',
+    linux_capture_screen: '画面',
+    linux_capture_window: 'ウィンドウ',
   },
   ko: {
     linux_tasks_auth_label: 'Google 작업 인증',
@@ -1498,7 +1502,8 @@ const LINUX_SETTINGS_MESSAGES = {
     linux_tray_devtools: '개발자 도구 열기',
     linux_tray_disable_all_scripts: '모든 스크립트 비활성화',
     linux_tray_stop_cua: '컴퓨터 제어 중지',
-    linux_capture_choose_source: '화면 또는 창 선택',
+    linux_capture_screen: '화면',
+    linux_capture_window: '창',
   },
 };
 
@@ -1873,96 +1878,11 @@ function initConnectorAuth(hooks) {
 
 // --- Linux Wayland Screen & Window Capture (xdg-desktop-portal + PipeWire) ---
 
-const WINDOW_CAPTURE_MAX_EDGE = 2560;
-const WINDOW_CAPTURE_FALLBACK_SIZE = {width: 1920, height: 1080};
-const waylandSelections = new WeakMap();
-let nextWaylandSourceId = 900000;
-let windowCaptureInProgress = false;
-
-function computeCaptureSize() {
-  let maxW = 0;
-  let maxH = 0;
-  try {
-    for (const display of screen.getAllDisplays()) {
-      const scale = display.scaleFactor > 0 ? display.scaleFactor : 1;
-      maxW = Math.max(maxW, Math.round(display.size.width * scale));
-      maxH = Math.max(maxH, Math.round(display.size.height * scale));
-    }
-  } catch {}
-  if (!(maxW > 0 && maxH > 0)) return {...WINDOW_CAPTURE_FALLBACK_SIZE};
-  const maxEdge = Math.max(maxW, maxH);
-  if (maxEdge <= WINDOW_CAPTURE_MAX_EDGE) return {width: maxW, height: maxH};
-  const ratio = WINDOW_CAPTURE_MAX_EDGE / maxEdge;
-  return {
-    width: Math.max(1, Math.round(maxW * ratio)),
-    height: Math.max(1, Math.round(maxH * ratio)),
-  };
-}
-
-function nativeImageToDataUrl(img) {
-  if (!img) return '';
-  try {
-    if (img.isEmpty()) return '';
-    const size = img.getSize();
-    if (!size || size.width <= 0 || size.height <= 0) return '';
-    return img.toDataURL();
-  } catch {
-    return '';
-  }
-}
-
-// The picker, background refresh and pre-send validation all use the same
-// IPC call. Only a newly opened picker should request portal permission.
-async function listWindowSources(frame) {
-  if (!frame) return [];
-  const opened = await frame.executeJavaScript(`(() => {
-    const panel = document.querySelector('window-picker');
-    if (!panel || panel.dataset.geminiPortalRequested) return false;
-    panel.dataset.geminiPortalRequested = '1';
-    return true;
-  })()`);
-  const current = waylandSelections.get(frame);
-  if (!opened || windowCaptureInProgress) return current ? [current.source] : [];
-
-  windowCaptureInProgress = true;
-  try {
-    const sources = await desktopCapturer.getSources({
-      types: ['screen', 'window'],
-      thumbnailSize: computeCaptureSize(),
-      fetchWindowIcons: false,
-    });
-    if (sources.length !== 1) return [];
-    const {thumbnail, name} = sources[0];
-    const png = nativeImageToDataUrl(thumbnail);
-    if (!png) return [];
-    const dict = LINUX_SETTINGS_MESSAGES[resolveLocale()] || LINUX_SETTINGS_MESSAGES.en;
-    const source = {
-      id: `window:${++nextWaylandSourceId}:0`,
-      name: name?.trim() || dict.linux_capture_choose_source,
-      thumbnailDataUrl: nativeImageToDataUrl(thumbnail.resize({width: 320})),
-    };
-    // Bind the exact previewed snapshot to its requesting frame and consume it once.
-    const entry = {source, png};
-    waylandSelections.set(frame, entry);
-    const expiry = setTimeout(() => {
-      if (waylandSelections.get(frame) === entry) waylandSelections.delete(frame);
-    }, 5 * 60_000);
-    expiry.unref();
-    entry.expiry = expiry;
-    if (current) clearTimeout(current.expiry);
-    return [source];
-  } finally {
-    windowCaptureInProgress = false;
-  }
-}
-
-async function captureWindowSource(frame, id) {
-  const entry = waylandSelections.get(frame);
-  if (!entry || entry.source.id !== id) throw new Error('Invalid window source.');
-  clearTimeout(entry.expiry);
-  waylandSelections.delete(frame);
-  return entry.png;
-}
+const {listWindowSources, captureWindowSource, stopAll} = require('./linux-capture.cjs').createCapture(kind => {
+  const dict = LINUX_SETTINGS_MESSAGES[resolveLocale()] || LINUX_SETTINGS_MESSAGES.en;
+  return kind === 1 ? dict.linux_capture_screen : dict.linux_capture_window;
+});
+app.on('before-quit', stopAll);
 
 module.exports = {
   start,
