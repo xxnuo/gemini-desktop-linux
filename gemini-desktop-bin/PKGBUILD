@@ -14,6 +14,10 @@ optdepends=(
   'bubblewrap: sandboxed local command execution'
   'xdg-desktop-portal: global shortcuts and screen sharing on Wayland'
   'pipewire: screen sharing on Wayland'
+  'python-gobject: Wayland screen sharing'
+  'gst-plugin-pipewire: Wayland screen sharing'
+  'gst-plugins-base: Wayland screen sharing'
+  'gst-plugins-good: Wayland screen sharing'
   'libappindicator: tray icon support'
 )
 provides=('gemini-desktop')
@@ -39,6 +43,8 @@ prepare() {
 
   GEMINI_PKGVER="${pkgver}" node "${_src}/prepare.cjs" "${srcdir}/app" "${_src}/linux-patches.json"
   install -Dm644 "${_src}/linux.cjs" "${srcdir}/app/src/linux.cjs"
+  install -Dm644 "${_src}/linux-capture.cjs" "${srcdir}/app/src/linux-capture.cjs"
+  install -Dm644 "${_src}/linux-capture.py" "${srcdir}/app/src/linux-capture.py"
   install -Dm644 "${_src}/linux-auth.cjs" "${srcdir}/app/src/linux-auth.cjs"
   install -Dm644 "${_src}/linux-userscripts.cjs" "${srcdir}/app/src/linux-userscripts.cjs"
   install -Dm644 "${_src}/linux-settings-userscripts.js" "${srcdir}/app/src/settings/linux-settings-userscripts.js"
@@ -77,6 +83,7 @@ check() {
 
   node --check "${srcdir}/app/src/main.js"
   node --check "${srcdir}/app/src/linux.cjs"
+  node --check "${srcdir}/app/src/linux-capture.cjs"
   node --check "${srcdir}/app/src/linux-auth.cjs"
   node --check "${srcdir}/app/src/linux-userscripts.cjs"
   node --check "${srcdir}/app/src/settings/linux-settings-userscripts.js"
