@@ -43,9 +43,7 @@ yay -S gemini-desktop-linux-git   # 开发版（跟踪最新 main 分支）
 
 - 托盘菜单支持显示和隐藏窗口、重新加载 Gemini、打开设置、切换账号和退出。默认按 `Alt+G` 显示或隐藏窗口，快捷键和桌面设置均在占满主窗口的全页设置视图中管理。
 - 支持 Mini Chat、开机自启和 `--hide` 静默启动。可用 `gemini-desktop --open-settings` 直接打开设置，或用 `--toggle` / `--toggle-minichat` 切换主窗口与 Mini Chat。
-- 在 Wayland 下，点击“共享屏幕”并选择一个显示器或窗口后，客户端通过 PipeWire 在本机持续接收画面。每次发送消息时，Gemini 会收到当时的截图。重新打开共享面板可以切换来源。移除输入框中的共享项即可停止采集。
-- 默认向视频源请求最高 5 FPS。可用 `GEMINI_SCREEN_CAPTURE_MAX_FPS=10 gemini-desktop` 调整，设为 `0` 可取消限制。固定帧率源可以沿用原有帧率。如果协商失败或 3 秒内没有首帧，客户端会在同一授权会话内不限帧重试一次。实际帧率由桌面后端决定。
-- 此功能需要支持 ScreenCast 的桌面门户、PipeWire、系统 Python 3、PyGObject 和 GStreamer。在 Arch Linux 上可运行 `sudo pacman -S --needed xdg-desktop-portal pipewire python-gobject gst-plugin-pipewire gst-plugins-base gst-plugins-good`，并安装适合当前桌面的门户后端。
+- 在 Wayland 下，共享屏幕会通过 PipeWire 在本机保持所选显示器或窗口的视频流，并在每次发送消息时附带当前最新截图；重新打开共享面板即可切换来源，移除输入框中的共享项即可停止。默认向视频源请求最高 5 FPS（可通过 `GEMINI_SCREEN_CAPTURE_MAX_FPS` 调整，设为 `0` 取消限制，实际帧率取决于桌面后端）。依赖支持 ScreenCast 的桌面门户、PipeWire、系统 Python 3、PyGObject 与 GStreamer。
 - Wayland 全局快捷键依赖桌面环境的 `xdg-desktop-portal` 后端提供 `GlobalShortcuts`。窗口上下文和文本输入依赖目标应用的 AT-SPI 支持。X11 可回退到剪贴板和 XTEST，回退输入会覆盖当前剪贴板内容。
 - 实验性 **Speak to Window** 可用 `GEMINI_ENABLE_SPEAK_TO_WINDOW=true gemini-desktop` 启用，默认快捷键为 `Alt+Shift+D`。
 - **设置 → 脚本** 提供内置脚本（全宽聊天界面 [`userscripts/wide-chat.js`](userscripts/wide-chat.js)、会话导出 [`userscripts/export-chat.js`](userscripts/export-chat.js) 与自动允许操作 [`userscripts/auto-allow-actions.js`](userscripts/auto-allow-actions.js)，均默认关闭且独立于自定义脚本开关）与自定义用户脚本注入（`${XDG_CONFIG_HOME:-~/.config}/gemini-desktop/userscripts/*.js`，支持 `fs.watch` 热重载与带行号、支持自动换行的大窗口源码预览）、系统托盘/主窗口/Mini Chat 右键“开发者工具”菜单总开关，以及仅监听 `127.0.0.1` 随机端口的本地 CDP 调试；如脚本导致页面异常或崩溃，可通过 `--safe-mode` / `--disable-userscripts` / `GEMINI_DISABLE_USERSCRIPTS=1` 安全模式、托盘/设置“禁用全部脚本”以及内置渲染进程崩溃保护快速恢复。
