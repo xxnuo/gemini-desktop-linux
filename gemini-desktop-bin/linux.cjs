@@ -99,8 +99,10 @@ function setAutostart(enabled) {
     if (enabled) {
       fs.mkdirSync(path.dirname(filename), {recursive: true});
       const temporary = `${filename}.${process.pid}.tmp`;
+      const execBin = (process.env.GEMINI_DESKTOP_EXEC || '').trim() ||
+        (fs.existsSync('/usr/bin/gemini-desktop') ? '/usr/bin/gemini-desktop' : 'gemini-desktop');
       fs.writeFileSync(temporary, '[Desktop Entry]\nType=Application\nName=Gemini\n' +
-        'Exec=/usr/bin/gemini-desktop --hide\nTryExec=/usr/bin/gemini-desktop\n' +
+        `Exec=${execBin} --hide\nTryExec=${execBin}\n` +
         'Icon=gemini-desktop\nTerminal=false\nX-GNOME-Autostart-enabled=true\n', {mode: 0o600});
       fs.renameSync(temporary, filename);
     } else {

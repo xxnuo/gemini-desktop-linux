@@ -176,6 +176,9 @@ func BuildBwrapArgs(cfg SandboxConfig, wd string) []string {
 
 	roCandidates := []string{
 		"/usr", "/bin", "/sbin", "/lib", "/lib64",
+		"/nix/store", "/nix/var/nix/profiles",
+		"/run/current-system",
+		"/etc/static", "/etc/profiles",
 		"/etc/ssl", "/etc/ca-certificates", "/etc/alternatives",
 		"/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d",
 	}
@@ -335,14 +338,68 @@ func resolveExistingMaskTarget(p string, expectDir bool) (string, bool) {
 	return resolved, true
 }
 
+func defaultSandboxPath() string {
+	const base = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+	if _, err := os.Stat("/nix/store"); err != nil {
+		return base
+	}
+	seen := make(map[string]bool)
+	var parts []string
+	addIfDir := func(p string) {
+		clean := filepath.Clean(p)
+		if seen[clean] {
+			return
+		}
+		if info, err := os.Stat(clean); err == nil && info.IsDir() {
+			seen[clean] = true
+			parts = append(parts, clean)
+		}
+	}
+	if user := strings.TrimSpace(os.Getenv("USER")); user != "" && !strings.ContainsAny(user, "/\\") {
+		addIfDir(filepath.Join("/etc/profiles/per-user", user, "bin"))
+	}
+	addIfDir("/nix/var/nix/profiles/default/bin")
+	addIfDir("/run/current-system/sw/bin")
+	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
+		if entry == "" {
+			continue
+		}
+		clean := filepath.Clean(entry)
+		if strings.HasPrefix(clean, "/nix/store/") && !strings.Contains(clean, "..") {
+			addIfDir(clean)
+		}
+	}
+	for _, entry := range strings.Split(base, ":") {
+		if !seen[entry] {
+			seen[entry] = true
+			parts = append(parts, entry)
+		}
+	}
+	return strings.Join(parts, ":")
+}
+
 func sanitizedEnv(extra []string, tmpDir string) []string {
 	envMap := map[string]string{
-		"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+		"PATH": defaultSandboxPath(),
 		"LANG": "C.UTF-8",
 	}
 	for _, pass := range []string{"HOME", "USER", "TERM"} {
 		if v := os.Getenv(pass); v != "" {
 			envMap[pass] = v
+		}
+	}
+	if _, err := os.Stat("/nix/store"); err == nil {
+		for _, k := range []string{"SSL_CERT_FILE", "NIX_SSL_CERT_FILE"} {
+			v := strings.TrimSpace(os.Getenv(k))
+			if v == "" {
+				continue
+			}
+			clean := filepath.Clean(v)
+			if strings.HasPrefix(clean, "/etc/ssl/") || strings.HasPrefix(clean, "/nix/store/") {
+				if _, err := os.Stat(clean); err == nil {
+					envMap[k] = clean
+				}
+			}
 		}
 	}
 	if tmpDir != "" {

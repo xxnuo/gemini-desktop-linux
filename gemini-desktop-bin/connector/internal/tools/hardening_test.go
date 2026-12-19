@@ -213,6 +213,66 @@ func TestBwrapRealIsolation(t *testing.T) {
 	}
 }
 
+func TestNixOSSandboxPathsAndBinds(t *testing.T) {
+	if _, err := os.Stat("/nix/store"); err != nil {
+		want := "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+		if got := defaultSandboxPath(); got != want {
+			t.Fatalf("expected FHS defaultSandboxPath %q, got %q", want, got)
+		}
+		return
+	}
+
+	workDir := t.TempDir()
+	args := BuildBwrapArgs(SandboxConfig{WorkingDir: workDir}, workDir)
+	hasBind := func(p string) bool {
+		for i := 0; i+2 < len(args); i++ {
+			if args[i] == "--ro-bind" && args[i+1] == p && args[i+2] == p {
+				return true
+			}
+		}
+		return false
+	}
+	for _, p := range []string{"/nix/store", "/run/current-system", "/etc/static", "/etc/profiles"} {
+		if _, err := os.Stat(p); err == nil && !hasBind(p) {
+			t.Fatalf("expected --ro-bind %s %s in args: %v", p, p, args)
+		}
+	}
+
+	var storeDir string
+	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
+		clean := filepath.Clean(entry)
+		if strings.HasPrefix(clean, "/nix/store/") {
+			if info, err := os.Stat(clean); err == nil && info.IsDir() {
+				storeDir = clean
+				break
+			}
+		}
+	}
+	if storeDir == "" {
+		resolved, err := filepath.EvalSymlinks("/bin/sh")
+		if err != nil {
+			t.Fatalf("failed to resolve /bin/sh: %v", err)
+		}
+		storeDir = filepath.Dir(resolved)
+	}
+
+	untrustedDir := "/tmp/untrusted-sandbox-bin"
+	t.Setenv("PATH", storeDir+string(os.PathListSeparator)+untrustedDir)
+	gotPath := defaultSandboxPath()
+	entries := filepath.SplitList(gotPath)
+	if !slices.Contains(entries, storeDir) {
+		t.Fatalf("expected %q in defaultSandboxPath(), got %q", storeDir, gotPath)
+	}
+	if info, err := os.Stat("/run/current-system/sw/bin"); err == nil && info.IsDir() {
+		if !slices.Contains(entries, "/run/current-system/sw/bin") {
+			t.Fatalf("expected /run/current-system/sw/bin in defaultSandboxPath(), got %q", gotPath)
+		}
+	}
+	if slices.Contains(entries, untrustedDir) {
+		t.Fatalf("did not expect %q in defaultSandboxPath(), got %q", untrustedDir, gotPath)
+	}
+}
+
 func TestValidateConnectPathRejectsSensitiveAndGeminiDirs(t *testing.T) {
 	fakeHome := t.TempDir()
 	t.Setenv("HOME", fakeHome)
