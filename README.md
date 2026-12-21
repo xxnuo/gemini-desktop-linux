@@ -44,6 +44,7 @@ yay -S gemini-desktop-linux-git   # 开发版（跟踪最新 main 分支）
 - 托盘菜单支持显示和隐藏窗口、重新加载 Gemini、打开设置、切换账号和退出。默认按 `Alt+G` 显示或隐藏窗口，快捷键和桌面设置均在占满主窗口的全页设置视图中管理。
 - 支持 Mini Chat、开机自启和 `--hide` 静默启动。可用 `gemini-desktop --open-settings` 直接打开设置，或用 `--toggle` / `--toggle-minichat` 切换主窗口与 Mini Chat。
 - 在 Wayland 下，共享屏幕会通过 PipeWire 在本机保持所选显示器或窗口的视频流，并在每次发送消息时附带当前最新截图；重新打开共享面板即可切换来源，移除输入框中的共享项即可停止。默认向视频源请求最高 5 FPS（可通过 `GEMINI_SCREEN_CAPTURE_MAX_FPS` 调整，设为 `0` 取消限制，实际帧率取决于桌面后端）。依赖支持 ScreenCast 的桌面门户、PipeWire、系统 Python 3、PyGObject 与 GStreamer。
+  - 如果桌面只提供 DMA-BUF 视频流（如 niri 26.04），还需要 GStreamer 1.24 或更新版本、支持 DMA_DRM 的 PipeWire 插件、GStreamer GL 插件和支持导入相应格式的 EGL 驱动。Debian 和 Ubuntu 用户可安装 `gstreamer1.0-gl`。如果 GL 不可用，客户端仍可采集普通内存视频流。
 - Wayland 全局快捷键依赖桌面环境的 `xdg-desktop-portal` 后端提供 `GlobalShortcuts`。窗口上下文和文本输入依赖目标应用的 AT-SPI 支持。X11 可回退到剪贴板和 XTEST，回退输入会覆盖当前剪贴板内容。
 - 实验性 **Speak to Window** 可用 `GEMINI_ENABLE_SPEAK_TO_WINDOW=true gemini-desktop` 启用，默认快捷键为 `Alt+Shift+D`。
 - **设置 → 脚本** 提供内置脚本（全宽聊天界面 [`userscripts/wide-chat.js`](userscripts/wide-chat.js)、会话导出 [`userscripts/export-chat.js`](userscripts/export-chat.js) 与自动允许操作 [`userscripts/auto-allow-actions.js`](userscripts/auto-allow-actions.js)，均默认关闭且独立于自定义脚本开关）与自定义用户脚本注入（`${XDG_CONFIG_HOME:-~/.config}/gemini-desktop/userscripts/*.js`，支持 `fs.watch` 热重载与带行号、支持自动换行的大窗口源码预览）、系统托盘/主窗口/Mini Chat 右键“开发者工具”菜单总开关，以及仅监听 `127.0.0.1` 随机端口的本地 CDP 调试；如脚本导致页面异常或崩溃，可通过 `--safe-mode` / `--disable-userscripts` / `GEMINI_DISABLE_USERSCRIPTS=1` 安全模式、托盘/设置“禁用全部脚本”以及内置渲染进程崩溃保护快速恢复。

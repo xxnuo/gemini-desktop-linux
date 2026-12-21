@@ -778,7 +778,7 @@ Maintainer: xxnuo <alexcheery5@gmail.com>
 Homepage: ${PKGURL}
 Installed-Size: ${installed_size}
 Depends: libatspi2.0-0t64 | libatspi2.0-0, libglib2.0-0t64 | libglib2.0-0, libgtk-3-0t64 | libgtk-3-0, libnss3, libasound2t64 | libasound2, libxss1, libxtst6, libgbm1, libdrm2, libnotify4, libsecret-1-0, xdg-utils, hicolor-icon-theme
-Recommends: bubblewrap, xdg-desktop-portal, pipewire, python3-gi, gir1.2-gst-plugins-base-1.0, gstreamer1.0-pipewire, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
+Recommends: bubblewrap, xdg-desktop-portal, pipewire, python3-gi, gir1.2-gst-plugins-base-1.0, gstreamer1.0-pipewire, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-gl
 Provides: gemini-desktop
 Conflicts: gemini-desktop, gemini-desktop-bin
 Description: ${PKGDESC}
