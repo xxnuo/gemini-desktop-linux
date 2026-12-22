@@ -63,6 +63,36 @@ class FrameRateTest(unittest.TestCase):
 
 
 class DmaBufTest(unittest.TestCase):
+    @unittest.skipUnless(hasattr(capture.GstVideo, 'video_dma_drm_fourcc_from_string'), 'needs DMA_DRM')
+    def test_filter_amd_dcc_and_prefer_tiled_per_format(self):
+        prefix = 'video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format='
+        caps = Gst.Caps.from_string(
+            prefix + '(string){XR24,XR24:0x020000001866bb04,XR24:0x0200000018601b04};' +
+            prefix + '(string){AR24:0x0200000018601b04,AR24,AR24:0x020000001866bb04};' +
+            prefix + '(string){AB24,AB24:0x0100000000002000}')
+        expected = Gst.Caps.from_string(prefix + '(string){XR24:0x0200000018601b04,'
+                                        'AR24:0x0200000018601b04,AB24,AB24:0x0100000000002000}')
+        self.assertTrue(capture.dmabuf_formats(caps).is_equal(expected))
+        dcc = Gst.Caps.from_string(prefix + 'XR24:0x020000001866bb04')
+        self.assertTrue(capture.dmabuf_formats(dcc).is_empty())
+
+    @unittest.skipUnless(hasattr(capture.GstVideo, 'video_dma_drm_fourcc_from_string'), 'needs DMA_DRM')
+    def test_linear_plane_must_fit_before_upload(self):
+        video = capture.GstVideo
+        caps = Gst.Caps.from_string('video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=XR24,'
+                                    'width=3,height=2')
+        for size in (1, 35, 36):
+            with self.subTest(size=size):
+                buf = Gst.Buffer.new_allocate(None, size, None)
+                video.buffer_add_video_meta_full(buf, 0, video.VideoFormat.BGRX, 3, 2, 1,
+                                                 [4, 0, 0, 0], [16, 0, 0, 0])
+                sample = Gst.Sample.new(buf, caps, None, None)
+                if size == 36:
+                    capture.check_linear_frame(sample)
+                else:
+                    with self.assertRaisesRegex(capture.ImportFailed, 'Incomplete linear'):
+                        capture.import_frame(None, sample)
+
     @patch.dict(os.environ, GEMINI_SCREEN_CAPTURE_MAX_FPS='5')
     def test_retry_preserves_modifiers_until_import_fails(self):
         dma = Gst.Caps.from_string('video/x-raw(memory:DMABuf),format=DMA_DRM,'

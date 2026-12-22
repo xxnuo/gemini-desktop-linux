@@ -34,10 +34,10 @@ function openPortal(onEnd) {
     onEnd();
   }
   function receive(timeout) {
-    return new Promise((resolve, reject) => {
-      if (closed || pending) return reject(new Error('Capture unavailable.'));
-      pending = {resolve, reject, timer: setTimeout(close, timeout)};
-    });
+    if (closed || pending) throw new Error('Capture unavailable.');
+    const {promise, resolve, reject} = Promise.withResolvers();
+    pending = {resolve, reject, timer: setTimeout(close, timeout)};
+    return promise;
   }
   lines.on('line', line => {
     if (!pending || closed) return;
@@ -56,7 +56,6 @@ function openPortal(onEnd) {
   return {
     preview: receive(120_000),
     async grab() {
-      if (closed || pending) throw new Error('Capture unavailable.');
       const response = receive(6000);
       child.stdin.write('frame\n');
       return (await response).png;
@@ -106,9 +105,8 @@ function createCapture(sourceName, open = openPortal) {
     } finally { clearTimeout(timer); }
   };
 
-  function stop(frame) {
-    const state = sessions.get(frame);
-    if (!state) return;
+  function stop(frame, state) {
+    if (sessions.get(frame) !== state) return;
     sessions.delete(frame);
     clearInterval(state.timer);
     state.candidate?.stream.close();
@@ -128,7 +126,7 @@ function createCapture(sourceName, open = openPortal) {
         pending.stream.close();
       }
     }
-    if (!state.candidate && (!ui.sharing || !state.active)) stop(frame);
+    if (!state.candidate && (!ui.sharing || !state.active)) stop(frame, state);
   }
 
   function watch(frame) {
@@ -139,12 +137,12 @@ function createCapture(sourceName, open = openPortal) {
       if (state.checking) return;
       state.checking = true;
       try {
-        if (frame.detached || frame.isDestroyed?.()) return stop(frame);
+        if (frame.detached || frame.isDestroyed?.()) return stop(frame, state);
         const candidate = state.candidate;
         const ui = await inspect(frame);
         if (state.candidate === candidate) reconcile(frame, state, ui);
       } catch {
-        if (sessions.get(frame) === state) stop(frame);
+        stop(frame, state);
       } finally { state.checking = false; }
     }, 500);
     state.timer.unref();
@@ -168,7 +166,7 @@ function createCapture(sourceName, open = openPortal) {
     entry.stream = open(() => {
       if (state.candidate === entry) state.candidate = null;
       if (state.active === entry) state.active = null;
-      if (!state.candidate && !state.active && sessions.get(frame) === state) stop(frame);
+      if (!state.candidate && !state.active) stop(frame, state);
     });
     try {
       const {kind, png} = await entry.stream.preview;
@@ -196,7 +194,7 @@ function createCapture(sourceName, open = openPortal) {
   }
 
   function stopAll() {
-    for (const frame of sessions.keys()) stop(frame);
+    for (const [frame, state] of sessions) stop(frame, state);
   }
   return {listWindowSources, captureWindowSource, stopAll};
 }

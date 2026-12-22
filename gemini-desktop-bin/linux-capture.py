@@ -55,11 +55,39 @@ class ImportFailed(StartFailed):
     """The first DMA-BUF could not be converted to a preview."""
 
 
+def dmabuf_formats(caps):
+    # glupload can advertise a list of modifiers in a single structure.
+    caps = caps.normalize()
+    formats = Gst.Caps.new_empty()
+    linear = []
+    amd_tiled = set()
+    for i in range(caps.get_size()):
+        drm = caps.get_structure(i).get_string('drm-format')
+        if not drm:
+            continue
+        fourcc, modifier = GstVideo.video_dma_drm_fourcc_from_string(drm)
+        if not modifier:
+            linear.append((fourcc, i))
+            continue
+        if modifier >> 56 == 0x02:  # DRM_FORMAT_MOD_VENDOR_AMD
+            # pipewiresrc can lose the auxiliary DCC plane needed by EGL.
+            if modifier & (1 << 13):  # AMD_FMT_MOD_DCC_SHIFT
+                continue
+            amd_tiled.add(fourcc)
+        formats.append(caps.copy_nth(i))
+    for fourcc, i in linear:
+        if fourcc not in amd_tiled:
+            formats.append(caps.copy_nth(i))
+    return formats.simplify()
+
+
 def probe_dmabuf():
     # Ask the actual importer, with a GL context, which modifiers it can read.
     # The static DMA_DRM template alone gives pipewiresrc no modifiers to offer.
     pipeline = None
     try:
+        if not hasattr(GstVideo, 'video_dma_drm_fourcc_from_string'):
+            raise StartFailed('GStreamer lacks DMA_DRM support')
         pipeline = Gst.parse_launch(
             'appsrc name=input format=time ! glupload ! glcolorconvert ! '
             'video/x-raw(memory:GLMemory),format=RGBA ! '
@@ -68,10 +96,7 @@ def probe_dmabuf():
             raise StartFailed('Cannot initialize GStreamer GL')
         pad = pipeline.get_by_name('input').get_static_pad('src')
         caps = pad.peer_query_caps(Gst.Caps.from_string('video/x-raw(memory:DMABuf),format=DMA_DRM'))
-        formats = Gst.Caps.new_empty()
-        for i in range(caps.get_size()):
-            if caps.get_structure(i).has_field('drm-format'):
-                formats.append(caps.copy_nth(i))
+        formats = dmabuf_formats(caps)
         if formats.is_empty():
             raise StartFailed('No importable DRM formats')
         return pipeline, formats
@@ -82,7 +107,36 @@ def probe_dmabuf():
         return None, Gst.Caps.new_empty()
 
 
+def check_linear_frame(sample):
+    # A one-byte PipeWire placeholder can send glupload into an unsafe CPU copy.
+    caps = sample.get_caps().get_structure(0)
+    fourcc, modifier = GstVideo.video_dma_drm_fourcc_from_string(caps.get_string('drm-format'))
+    if modifier:
+        return
+    buf = sample.get_buffer()
+    meta = GstVideo.buffer_get_video_meta(buf)
+    info = GstVideo.VideoInfo.new()
+    fmt = GstVideo.video_dma_drm_fourcc_to_format(fourcc)
+    width, height = caps.get_value('width'), caps.get_value('height')
+    if fmt == GstVideo.VideoFormat.UNKNOWN or not info.set_format(fmt, width, height):
+        raise ImportFailed('Unknown linear DMA-BUF layout')
+    if meta and (meta.n_planes != info.finfo.n_planes or meta.width != width or meta.height != height):
+        raise ImportFailed('Inconsistent linear DMA-BUF layout')
+    for i in range(info.finfo.n_planes):
+        end = info.offset[i + 1] if i + 1 < info.finfo.n_planes else info.size
+        rows = (end - info.offset[i]) // info.stride[i]
+        stride = meta.stride[i] if meta else info.stride[i]
+        offset = meta.offset[i] if meta else info.offset[i]
+        # glupload requires each plane to fit in one memory block.
+        if stride < info.stride[i]:
+            raise ImportFailed(f'Invalid linear DMA-BUF stride {stride}')
+        found, _, blocks, _ = buf.find_memory(offset, stride * rows)
+        if not found or blocks != 1:
+            raise ImportFailed(f'Incomplete linear DMA-BUF plane {i} (size={buf.get_size()})')
+
+
 def import_frame(importer, sample):
+    check_linear_frame(sample)
     if importer.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
         raise StartFailed('Cannot start DMA-BUF import')
     if importer.get_by_name('input').emit('push-sample', sample) == Gst.FlowReturn.OK:
@@ -145,17 +199,17 @@ def stream_selected(bus, session, node, kind):
     caps = capture_caps(formats)
     try:
         # Only reopen the PipeWire remote. The portal selection stays valid.
-        try:
-            return stream_once(bus, session, node, kind, caps, importer)
-        except StartFailed as error:
-            if not caps.get_structure(0).has_field('max-framerate') or isinstance(error, ImportFailed):
-                raise
-            print(f'{error}. Retrying without a frame rate limit.', file=sys.stderr)
-            return stream_once(bus, session, node, kind, formats, importer)
-    except StartFailed as error:
-        if importer is None:
-            raise
-        print(f'{error}. Retrying with system memory.', file=sys.stderr)
+        for attempt in (caps, formats):
+            try:
+                return stream_once(bus, session, node, kind, attempt, importer)
+            except StartFailed as error:
+                if attempt is not formats and not isinstance(error, ImportFailed):
+                    print(f'{error}. Retrying without a frame rate limit.', file=sys.stderr)
+                    continue
+                if importer is None:
+                    raise
+                print(f'{error}. Retrying with system memory.', file=sys.stderr)
+                break
     finally:
         if importer is not None:
             importer.set_state(Gst.State.NULL)
