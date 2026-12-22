@@ -21,7 +21,7 @@ function fixture(t) {
   const frame = {executeJavaScript: async code => vm.runInNewContext(code, {document})};
   const capture = createCapture(kind => kind === 1 ? 'Screen' : 'Window', onEnd => {
     const stream = {
-      preview: Promise.resolve({kind: streams.length ? 2 : 1, png: 'preview'}),
+      preview: Promise.resolve(document.cancel ? null : {kind: streams.length ? 2 : 1, png: 'preview'}),
       current: 'initial',
       async grab() { return this.current; },
       close() { this.closed = true; onEnd(); },
@@ -110,11 +110,24 @@ test('cancel preserves the previous selection, replacement closes it and invalid
   await assert.rejects(f.grab(window));
 });
 
+test('cancelling the portal restores the active tile in the same picker response', async t => {
+  const f = fixture(t);
+  const screen = await f.open();
+  await f.confirm();
+  f.document.cancel = true;
+  assert.deepEqual(await f.open(), screen);
+  assert.deepEqual(await f.list(), [screen]);
+  assert.equal(f.streams.length, 2);
+  assert.equal(f.streams[1].closed, true);
+  assert.equal(await f.grab(screen), 'initial');
+});
+
 test('explicit retry reopens a cancelled portal without reopening on background refresh', async t => {
   const f = fixture(t);
-  await f.open();
-  f.streams[0].close();
+  f.document.cancel = true;
+  assert.equal(await f.open(), undefined);
   assert.deepEqual(await f.list(), []);
+  f.document.cancel = false;
   f.document.panel.click({target: {closest: selector => selector.includes('.empty-status')}});
   const [retry] = await f.list();
   assert.ok(retry);

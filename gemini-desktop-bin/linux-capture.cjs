@@ -5,10 +5,7 @@ const {spawn} = require('node:child_process');
 const path = require('node:path');
 const readline = require('node:readline');
 
-// One process owns one portal session and its restricted PipeWire fd. It never
-// sends a screenshot to the application unless a frame is explicitly requested.
-class CaptureEnded extends Error {}
-
+// One process owns one portal session and its restricted PipeWire fd.
 function openPortal(onEnd) {
   const child = spawn('/usr/bin/python3', ['-I', path.join(__dirname, 'linux-capture.py')], {
     stdio: ['pipe', 'pipe', 'inherit'],
@@ -21,7 +18,8 @@ function openPortal(onEnd) {
     closed = true;
     if (pending) {
       clearTimeout(pending.timer);
-      pending.reject(error instanceof Error ? error : new CaptureEnded('Screen sharing ended.'));
+      if (error instanceof Error) pending.reject(error);
+      else pending.resolve(null);
     }
     lines.close();
     child.stdin.end();
@@ -58,7 +56,9 @@ function openPortal(onEnd) {
     async grab() {
       const response = receive(6000);
       child.stdin.write('frame\n');
-      return (await response).png;
+      const frame = await response;
+      if (!frame) throw new Error('Screen sharing ended.');
+      return frame.png;
     },
     close,
   };
@@ -176,14 +176,18 @@ function createCapture(sourceName, open = openPortal) {
       if (!state.candidate && !state.active) stop(frame, state);
     });
     try {
-      const {kind, png} = await entry.stream.preview;
+      const preview = await entry.stream.preview;
+      if (!preview) {
+        entry.stream.close();
+        // Cancelling a replacement leaves the original source selected.
+        return sessions.get(frame) === state && !state.candidate && state.active ? [state.active.source] : [];
+      }
       if (state.candidate !== entry) return [];
-      entry.source = {id, name: sourceName(kind), thumbnailDataUrl: png};
+      entry.source = {id, name: sourceName(preview.kind), thumbnailDataUrl: preview.png};
       return [entry.source];
     } catch (error) {
       entry.stream.close();
-      if (!(error instanceof CaptureEnded)) throw error;
-      return [];
+      throw error;
     }
   }
 
