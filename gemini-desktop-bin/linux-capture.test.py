@@ -16,6 +16,26 @@ spec.loader.exec_module(capture)
 Gst.init(None)
 
 
+class PortalTest(unittest.TestCase):
+    def test_cancel_when_portal_already_removed_session(self):
+        with patch.object(capture.Gio, 'bus_get_sync') as connect, \
+                patch.object(capture, 'request', return_value={'session_handle': '/session'}), \
+                patch.object(capture, 'select_source', side_effect=SystemExit(0)), \
+                patch.object(capture.GLib, 'io_add_watch'):
+            close = connect.return_value.call_sync
+            for name in ('UnknownMethod', 'UnknownObject', 'AccessDenied'):
+                close.side_effect = capture.Gio.DBusError.new_for_dbus_error(
+                    'org.freedesktop.DBus.Error.' + name, name)
+                if name == 'AccessDenied':
+                    with self.assertRaises(capture.GLib.Error):
+                        capture.main()
+                else:
+                    with self.assertRaises(SystemExit) as cancelled:
+                        capture.main()
+                    self.assertEqual(cancelled.exception.code, 0)
+            self.assertEqual(close.call_count, 3)
+
+
 class FrameRateTest(unittest.TestCase):
     def test_variable_rate_caps(self):
         for setting, expected in [(None, 5), ('2', 2), ('30', 30), ('0', 0),

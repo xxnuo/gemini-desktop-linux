@@ -321,7 +321,13 @@ def main():
         GLib.source_remove(watch)
         stream_selected(bus, session, node, kind)
     finally:
-        bus.call_sync(DEST, session, SESSION, 'Close', None, None, Gio.DBusCallFlags.NONE, 1000, None)
+        try:
+            bus.call_sync(DEST, session, SESSION, 'Close', None, None, Gio.DBusCallFlags.NONE, 1000, None)
+        except GLib.Error as error:
+            # Cancellation can remove the session before Close reaches the portal.
+            gone = (Gio.DBusError.UNKNOWN_METHOD, Gio.DBusError.UNKNOWN_OBJECT)
+            if not any(error.matches(Gio.dbus_error_quark(), code) for code in gone):
+                raise
 
 
 if __name__ == '__main__':

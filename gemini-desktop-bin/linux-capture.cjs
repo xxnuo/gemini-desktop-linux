@@ -116,9 +116,16 @@ function createCapture(sourceName, open = openPortal) {
   function reconcile(frame, state, ui) {
     if (sessions.get(frame) !== state) return;
     const pending = state.candidate;
-    if (pending && ui.panel !== pending.id) {
+    if (pending) {
+      if (ui.panel === pending.id) return;
+      const accepted = ui.accepted === pending.id && pending.source;
+      // Gemini can unmount the picker seconds before mounting the first chip.
+      if (accepted && !ui.panel && !ui.sharing) {
+        pending.chipDeadline ??= Date.now() + 5000;
+        if (Date.now() < pending.chipDeadline) return;
+      }
       state.candidate = null;
-      if (ui.accepted === pending.id && pending.source && ui.sharing) {
+      if (accepted && ui.sharing) {
         const previous = state.active;
         state.active = pending;
         previous?.stream.close();
@@ -126,7 +133,7 @@ function createCapture(sourceName, open = openPortal) {
         pending.stream.close();
       }
     }
-    if (!state.candidate && (!ui.sharing || !state.active)) stop(frame, state);
+    if (!ui.sharing || !state.active) stop(frame, state);
   }
 
   function watch(frame) {

@@ -41,10 +41,10 @@ function fixture(t) {
       };
       return (await list())[0];
     },
-    async confirm() {
+    async confirm(sharing = true) {
       document.panel.click({target: {closest: selector => selector === '.continue-button'}});
       document.panel = null;
-      document.chip = true;
+      document.chip = sharing;
       return list();
     },
     grab: source => capture.captureWindowSource(frame, source.id),
@@ -63,6 +63,31 @@ test('each send samples the current frame without reopening the portal', async t
   assert.equal(await f.grab(source), 'edited');
   assert.equal(f.streams.length, 1);
   await assert.rejects(f.capture.captureWindowSource({}, source.id));
+});
+
+test('an accepted source survives a delayed chip but stops when the chip is removed', async t => {
+  t.mock.timers.enable({apis: ['Date']});
+  const f = fixture(t);
+  const source = await f.open();
+  assert.deepEqual(await f.confirm(false), [source]);
+  t.mock.timers.tick(2500);
+  f.document.chip = true;
+  assert.equal(await f.grab(source), 'initial');
+  f.document.chip = false;
+  assert.deepEqual(await f.list(), []);
+  assert.equal(f.streams[0].closed, true);
+});
+
+test('polling cannot extend the wait for a missing chip', async t => {
+  t.mock.timers.enable({apis: ['Date']});
+  const f = fixture(t);
+  const source = await f.open();
+  await f.confirm(false);
+  t.mock.timers.tick(4999);
+  assert.deepEqual(await f.list(), [source]);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await f.list(), []);
+  assert.equal(f.streams[0].closed, true);
 });
 
 test('cancel preserves the previous selection, replacement closes it and invalidates old IDs', async t => {
