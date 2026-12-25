@@ -370,14 +370,13 @@ func (b *WaylandPortalBackend) ensureSessionLocked(ctx context.Context) error {
 	}
 
 	// 3. ScreenCast.SelectSources (MONITOR=1, embedded cursor=2 fallback hidden=1)
+	// On a combined RemoteDesktop session, persist_mode and restore_token must only
+	// be passed to RemoteDesktop.SelectDevices; passing them to ScreenCast.SelectSources
+	// causes xdg-desktop-portal to reject the call with InvalidArgument.
 	scOpts := map[string]dbus.Variant{
-		"types":        dbus.MakeVariant(uint32(1)),
-		"multiple":     dbus.MakeVariant(false),
-		"cursor_mode":  dbus.MakeVariant(uint32(2)),
-		"persist_mode": dbus.MakeVariant(uint32(2)),
-	}
-	if restoreTok != "" {
-		scOpts["restore_token"] = dbus.MakeVariant(restoreTok)
+		"types":       dbus.MakeVariant(uint32(1)),
+		"multiple":    dbus.MakeVariant(false),
+		"cursor_mode": dbus.MakeVariant(uint32(2)),
 	}
 	if code, _, err = b.callPortalRequestLocked(sctx, portalScreenCast, "SelectSources", sessPath, scOpts); err != nil || code != 0 {
 		scOpts["cursor_mode"] = dbus.MakeVariant(uint32(1))
