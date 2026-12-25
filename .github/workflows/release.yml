@@ -105,7 +105,15 @@ jobs:
           if-no-files-found: error
 
   build-linux-packages:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
     env:
@@ -151,10 +159,10 @@ jobs:
       - name: Build deb, rpm, and AppImage
         run: bash scripts/build.sh deb rpm appimage
 
-      - name: Upload Linux packages
+      - name: Upload Linux packages (${{ matrix.arch }})
         uses: actions/upload-artifact@v4
         with:
-          name: linux-packages
+          name: linux-packages-${{ matrix.arch }}
           path: |
             dist/*.deb
             dist/*.rpm

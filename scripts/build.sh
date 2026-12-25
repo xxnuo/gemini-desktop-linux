@@ -9,8 +9,30 @@ PKGBUILD_PATH="${SRC_DIR}/PKGBUILD"
 CACHE_DIR="${REPO_ROOT}/.tmp/cache"
 DIST_DIR="${REPO_ROOT}/dist"
 
+HOST_ARCH="${TARGET_ARCH:-$(uname -m)}"
+case "$HOST_ARCH" in
+  x86_64|amd64|x64)
+    ARCH_LINUX="x86_64"
+    ARCH_ELECTRON="x64"
+    ARCH_DEB="amd64"
+    ARCH_RPM="x86_64"
+    ARCH_APPIMAGE="x86_64"
+    ;;
+  aarch64|arm64)
+    ARCH_LINUX="aarch64"
+    ARCH_ELECTRON="arm64"
+    ARCH_DEB="arm64"
+    ARCH_RPM="aarch64"
+    ARCH_APPIMAGE="aarch64"
+    ;;
+  *)
+    echo "Error: unsupported architecture '${HOST_ARCH}' (expected x86_64 or aarch64)." >&2
+    exit 1
+    ;;
+esac
+
 ELECTRON_VERSION="${ELECTRON_VERSION:-44.11.2}"
-TYPE2_RUNTIME_URL="${APPIMAGE_RUNTIME_URL:-https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64}"
+TYPE2_RUNTIME_URL="${APPIMAGE_RUNTIME_URL:-https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-${ARCH_APPIMAGE}}"
 
 require_cmd() {
   local cmd
@@ -25,7 +47,7 @@ require_cmd() {
 load_pkgbuild_meta() {
   local meta
   meta="$(
-    CARCH=x86_64
+    CARCH="${ARCH_LINUX}"
     # shellcheck disable=SC1090
     source "$PKGBUILD_PATH"
     crx_spec="${source[0]}"
@@ -238,7 +260,7 @@ stage_app() {
 
 ensure_electron() {
   local elec_cache="${CACHE_DIR}/electron"
-  local elec_zip="${elec_cache}/electron-v${ELECTRON_VERSION}-linux-x64.zip"
+  local elec_zip="${elec_cache}/electron-v${ELECTRON_VERSION}-linux-${ARCH_ELECTRON}.zip"
   local sha_file="${elec_cache}/electron-v${ELECTRON_VERSION}-SHASUMS256.txt"
   local base_url="https://github.com/electron/electron/releases/download/v${ELECTRON_VERSION}"
   mkdir -p "$elec_cache"
@@ -251,9 +273,9 @@ ensure_electron() {
   fi
 
   local expected
-  expected="$(awk -v f="electron-v${ELECTRON_VERSION}-linux-x64.zip" '$2 == f || $2 == "*" f {print $1; exit}' "$sha_file")"
+  expected="$(awk -v f="electron-v${ELECTRON_VERSION}-linux-${ARCH_ELECTRON}.zip" '$2 == f || $2 == "*" f {print $1; exit}' "$sha_file")"
   if [[ -z "$expected" ]]; then
-    echo "Error: SHA-256 for electron-v${ELECTRON_VERSION}-linux-x64.zip not found in ${sha_file}." >&2
+    echo "Error: SHA-256 for electron-v${ELECTRON_VERSION}-linux-${ARCH_ELECTRON}.zip not found in ${sha_file}." >&2
     exit 1
   fi
 
@@ -264,8 +286,8 @@ ensure_electron() {
 
   if [[ ! -s "$elec_zip" ]]; then
     require_cmd curl
-    echo "Downloading electron-v${ELECTRON_VERSION}-linux-x64.zip..."
-    curl -fL --retry 3 -o "${elec_zip}.part" "${base_url}/electron-v${ELECTRON_VERSION}-linux-x64.zip"
+    echo "Downloading electron-v${ELECTRON_VERSION}-linux-${ARCH_ELECTRON}.zip..."
+    curl -fL --retry 3 -o "${elec_zip}.part" "${base_url}/electron-v${ELECTRON_VERSION}-linux-${ARCH_ELECTRON}.zip"
     local actual
     actual="$(sha256_file "${elec_zip}.part")"
     if [[ "$actual" != "$expected" ]]; then
@@ -283,7 +305,7 @@ unpack_electron_into() {
   ensure_electron
   rm -rf "$target_dir"
   mkdir -p "$target_dir"
-  unzip -q "${CACHE_DIR}/electron/electron-v${ELECTRON_VERSION}-linux-x64.zip" -d "$target_dir"
+  unzip -q "${CACHE_DIR}/electron/electron-v${ELECTRON_VERSION}-linux-${ARCH_ELECTRON}.zip" -d "$target_dir"
   chmod 755 "${target_dir}/electron"
   if [[ -f "${target_dir}/chrome_crashpad_handler" ]]; then
     chmod 755 "${target_dir}/chrome_crashpad_handler"
@@ -295,11 +317,11 @@ unpack_electron_into() {
 
 ensure_appimage_runtime() {
   local rt_cache="${CACHE_DIR}/appimage"
-  local rt_bin="${rt_cache}/runtime-x86_64"
+  local rt_bin="${rt_cache}/runtime-${ARCH_APPIMAGE}"
   mkdir -p "$rt_cache"
 
-  if [[ ! -s "$rt_bin" ]] && [[ -s "${REPO_ROOT}/.tmp/appimage-cache/runtime-x86_64" ]]; then
-    cp "${REPO_ROOT}/.tmp/appimage-cache/runtime-x86_64" "$rt_bin"
+  if [[ ! -s "$rt_bin" ]] && [[ -s "${REPO_ROOT}/.tmp/appimage-cache/runtime-${ARCH_APPIMAGE}" ]]; then
+    cp "${REPO_ROOT}/.tmp/appimage-cache/runtime-${ARCH_APPIMAGE}" "$rt_bin"
   fi
 
   if [[ ! -s "$rt_bin" ]]; then
@@ -716,7 +738,7 @@ fs.writeFileSync(dstPkgbuild, text, "utf8");
     )
   fi
 
-  local pkg_file="${DIST_DIR}/${PKGNAME}-${PKGVER}-${PKGREL}-x86_64.pkg.tar.zst"
+  local pkg_file="${DIST_DIR}/${PKGNAME}-${PKGVER}-${PKGREL}-${ARCH_LINUX}.pkg.tar.zst"
   if [[ ! -f "$pkg_file" ]]; then
     echo "Error: expected Arch package not found at ${pkg_file}." >&2
     exit 1
@@ -776,7 +798,7 @@ Package: ${PKGNAME}
 Version: ${PKGVER}-${PKGREL}
 Section: net
 Priority: optional
-Architecture: amd64
+Architecture: ${ARCH_DEB}
 Maintainer: xxnuo <alexcheery5@gmail.com>
 Homepage: ${PKGURL}
 Installed-Size: ${installed_size}
@@ -815,7 +837,7 @@ fi
 EOF
   chmod 755 "${root_dir}/DEBIAN/postrm"
 
-  local out_deb="${DIST_DIR}/${PKGNAME}_${PKGVER}-${PKGREL}_amd64.deb"
+  local out_deb="${DIST_DIR}/${PKGNAME}_${PKGVER}-${PKGREL}_${ARCH_DEB}.deb"
   rm -f "$out_deb"
   dpkg-deb --root-owner-group -Zxz -z2 --build "$root_dir" "$out_deb"
   echo "Built Debian package: ${out_deb}"
@@ -884,7 +906,7 @@ Release:        ${PKGREL}
 Summary:        ${PKGDESC}
 License:        Proprietary and MIT
 URL:            ${PKGURL}
-ExclusiveArch:  x86_64
+ExclusiveArch:  ${ARCH_RPM}
 AutoReqProv:    no
 
 Requires:       at-spi2-core
@@ -938,10 +960,10 @@ fi
 %defattr(-,root,root,-)
 EOF
 
-  rpmbuild -bb --nodeps --define "_topdir ${rpm_top}" --target x86_64 "$spec_path"
+  rpmbuild -bb --nodeps --define "_topdir ${rpm_top}" --target "${ARCH_RPM}" "$spec_path"
 
-  local built_rpm="${rpm_top}/RPMS/x86_64/${PKGNAME}-${PKGVER}-${PKGREL}.x86_64.rpm"
-  local out_rpm="${DIST_DIR}/${PKGNAME}-${PKGVER}-${PKGREL}.x86_64.rpm"
+  local built_rpm="${rpm_top}/RPMS/${ARCH_RPM}/${PKGNAME}-${PKGVER}-${PKGREL}.${ARCH_RPM}.rpm"
+  local out_rpm="${DIST_DIR}/${PKGNAME}-${PKGVER}-${PKGREL}.${ARCH_RPM}.rpm"
   cp -f "$built_rpm" "$out_rpm"
   echo "Built RPM package: ${out_rpm}"
 }
@@ -984,10 +1006,10 @@ cmd_appimage() {
   install -Dm644 "${SRC_DIR}/UPSTREAM-NOTICE" "${appdir}/usr/share/licenses/${PKGNAME}/UPSTREAM-NOTICE"
 
   local squashfs="${work_dir}/appdir.squashfs"
-  local out_appimage="${DIST_DIR}/Gemini-Desktop-${PKGVER}-${PKGREL}-x86_64.AppImage"
+  local out_appimage="${DIST_DIR}/Gemini-Desktop-${PKGVER}-${PKGREL}-${ARCH_APPIMAGE}.AppImage"
   echo "Packing AppImage..."
   mksquashfs "$appdir" "$squashfs" -root-owned -noappend -b 262144 -comp zstd -Xcompression-level 15 -no-progress >/dev/null
-  cat "${CACHE_DIR}/appimage/runtime-x86_64" "$squashfs" > "$out_appimage"
+  cat "${CACHE_DIR}/appimage/runtime-${ARCH_APPIMAGE}" "$squashfs" > "$out_appimage"
   chmod 755 "$out_appimage"
   echo "Built AppImage: ${out_appimage}"
 }
