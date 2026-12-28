@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const {spawn} = require('node:child_process');
+const {execFileSync, spawn} = require('node:child_process');
 
 const desktopId = 'com.google.Gemini.desktop';
 const stateDir = () => path.join((process.env.XDG_STATE_HOME || '').trim() || path.join(os.homedir(), '.local', 'state'), 'gemini-desktop');
@@ -33,6 +33,7 @@ function configureUserData() {
 }
 
 function connectorSocketPath() {
+  syncProxyEnvSync();
   const runtimeDir = process.env.XDG_RUNTIME_DIR;
   if (runtimeDir && runtimeDir.trim()) {
     return path.join(runtimeDir.trim(), 'google-gemini-connector.sock');
@@ -74,6 +75,187 @@ function parseChromiumProxyString(raw) {
   return null;
 }
 
+function applyProxyEnv(env, proxyUrl, noProxy = DEFAULT_NO_PROXY) {
+  if (!env || !proxyUrl || hasProxyEnv(env)) return null;
+  env.HTTPS_PROXY = proxyUrl;
+  env.https_proxy = proxyUrl;
+  env.HTTP_PROXY = proxyUrl;
+  env.http_proxy = proxyUrl;
+  const hasNoProxy = ['NO_PROXY', 'no_proxy'].some(k => typeof env[k] === 'string' && env[k].trim() !== '');
+  if (!hasNoProxy) {
+    const resolvedNoProxy = typeof noProxy === 'string' && noProxy.trim() ? noProxy.trim() : DEFAULT_NO_PROXY;
+    env.NO_PROXY = resolvedNoProxy;
+    env.no_proxy = resolvedNoProxy;
+  }
+  return proxyUrl;
+}
+
+function normalizeProxyUrl(raw, defaultScheme = 'http') {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `${defaultScheme}://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (!parsed.hostname) return null;
+    if (!['http:', 'https:', 'socks5:', 'socks5h:', 'socks:'].includes(parsed.protocol)) return null;
+    return parsed.protocol === 'socks:' ? candidate.replace(/^socks:/i, 'socks5:') : candidate;
+  } catch {
+    return null;
+  }
+}
+
+function parseProxyServerSwitch(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const parts = raw.split(';').map(s => s.trim()).filter(Boolean);
+  let fallback = null;
+  for (const part of parts) {
+    const eq = part.indexOf('=');
+    if (eq > 0 && !part.slice(0, eq).includes('://')) {
+      const key = part.slice(0, eq).trim().toLowerCase();
+      const val = part.slice(eq + 1).trim();
+      const url = normalizeProxyUrl(val, key === 'socks' || key === 'socks5' ? 'socks5' : 'http');
+      if (!url) continue;
+      if (key === 'https') return url;
+      if (!fallback && (key === 'http' || key === 'socks' || key === 'socks5')) fallback = url;
+    } else {
+      const url = normalizeProxyUrl(part, 'http');
+      if (url && !fallback) fallback = url;
+    }
+  }
+  return fallback;
+}
+
+function parseGsettingsProxyOutput(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  let mode = '';
+  const endpoints = {https: {host: '', port: 0}, http: {host: '', port: 0}, socks: {host: '', port: 0}};
+  let ignoreHosts = null;
+
+  for (const line of raw.split(/\r?\n/)) {
+    const m = line.match(/^org\.gnome\.system\.proxy(?:\.(https|http|socks))?\s+(\S+)\s+(.+)$/);
+    if (!m) continue;
+    const section = m[1] || '';
+    const key = m[2];
+    const val = m[3].trim();
+    const unquote = s => s.replace(/^'(.*)'$/, '$1').trim();
+
+    if (!section && key === 'mode') {
+      mode = unquote(val).toLowerCase();
+    } else if (!section && key === 'ignore-hosts') {
+      const items = [...val.matchAll(/'([^']+)'/g)].map(x => x[1].trim()).filter(Boolean);
+      if (items.length > 0) ignoreHosts = items.join(',');
+    } else if (section && key === 'host') {
+      endpoints[section].host = unquote(val);
+    } else if (section && key === 'port') {
+      const port = Number.parseInt(val, 10);
+      if (Number.isInteger(port) && port > 0 && port <= 65535) endpoints[section].port = port;
+    }
+  }
+
+  if (mode !== 'manual') return null;
+  const formatHost = h => (h.includes(':') && !h.startsWith('[') ? `[${h}]` : h);
+  for (const [section, scheme] of [['https', 'http'], ['http', 'http'], ['socks', 'socks5']]) {
+    const {host, port} = endpoints[section];
+    if (host && port > 0) {
+      const url = normalizeProxyUrl(`${scheme}://${formatHost(host)}:${port}`, scheme);
+      if (url) return {proxyUrl: url, noProxy: ignoreHosts};
+    }
+  }
+  return null;
+}
+
+function parseKioslavercProxy(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  let inProxySettings = false;
+  let proxyType = -1;
+  let httpsProxy = '';
+  let httpProxy = '';
+  let socksProxy = '';
+  let noProxyFor = '';
+  let reversedException = false;
+
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      inProxySettings = trimmed === '[Proxy Settings]';
+      continue;
+    }
+    if (!inProxySettings) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const val = trimmed.slice(eq + 1).trim();
+    if (key === 'ProxyType') proxyType = Number.parseInt(val, 10);
+    else if (key === 'httpsProxy') httpsProxy = val.replace(/\s+/, ':');
+    else if (key === 'httpProxy') httpProxy = val.replace(/\s+/, ':');
+    else if (key === 'socksProxy') socksProxy = val.replace(/\s+/, ':');
+    else if (key === 'NoProxyFor') noProxyFor = val.split(/[;,]/).map(s => s.trim()).filter(Boolean).join(',');
+    else if (key === 'ReversedException') reversedException = val.toLowerCase() === 'true';
+  }
+
+  if (proxyType !== 1) return null;
+  const url = normalizeProxyUrl(httpsProxy, 'http')
+    || normalizeProxyUrl(httpProxy, 'http')
+    || normalizeProxyUrl(socksProxy, 'socks5');
+  if (!url) return null;
+  return {proxyUrl: url, noProxy: (!reversedException && noProxyFor) ? noProxyFor : null};
+}
+
+function syncProxyEnvSync({
+  env = process.env,
+  proxySwitch = undefined,
+  proxyBypassSwitch = undefined,
+  readGsettings = null,
+  readKioslaverc = null,
+} = {}) {
+  if (!env || hasProxyEnv(env)) return null;
+
+  const cliProxy = proxySwitch !== undefined
+    ? proxySwitch
+    : (typeof app?.commandLine?.getSwitchValue === 'function' ? app.commandLine.getSwitchValue('proxy-server') : '');
+  const cliUrl = parseProxyServerSwitch(cliProxy);
+  if (cliUrl) {
+    const cliBypass = proxyBypassSwitch !== undefined
+      ? proxyBypassSwitch
+      : (typeof app?.commandLine?.getSwitchValue === 'function' ? app.commandLine.getSwitchValue('proxy-bypass-list') : '');
+    const noProxy = typeof cliBypass === 'string' && cliBypass.trim()
+      ? cliBypass.split(/[;,]/).map(s => s.trim()).filter(Boolean).join(',')
+      : DEFAULT_NO_PROXY;
+    return applyProxyEnv(env, cliUrl, noProxy);
+  }
+
+  let gsRaw = null;
+  if (typeof readGsettings === 'function') {
+    try { gsRaw = readGsettings(); } catch {}
+  } else {
+    try {
+      gsRaw = execFileSync('gsettings', ['list-recursively', 'org.gnome.system.proxy'], {
+        encoding: 'utf8',
+        timeout: 500,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+    } catch {}
+  }
+  const gs = parseGsettingsProxyOutput(gsRaw);
+  if (gs) return applyProxyEnv(env, gs.proxyUrl, gs.noProxy || DEFAULT_NO_PROXY);
+
+  let kdeRaw = null;
+  if (typeof readKioslaverc === 'function') {
+    try { kdeRaw = readKioslaverc(); } catch {}
+  } else {
+    try {
+      const kdePath = path.join((env.XDG_CONFIG_HOME || '').trim() || path.join(os.homedir(), '.config'), 'kioslaverc');
+      if (fs.existsSync(kdePath)) kdeRaw = fs.readFileSync(kdePath, 'utf8');
+    } catch {}
+  }
+  const kde = parseKioslavercProxy(kdeRaw);
+  if (kde) return applyProxyEnv(env, kde.proxyUrl, kde.noProxy || DEFAULT_NO_PROXY);
+
+  return null;
+}
+
 async function syncProxyEnvFromSystem({
   env = process.env,
   targetUrl = CONNECTOR_PROXY_PROBE_URL,
@@ -90,17 +272,7 @@ async function syncProxyEnvFromSystem({
     return null;
   }
   const proxyUrl = parseChromiumProxyString(resolved);
-  if (!proxyUrl || hasProxyEnv(env)) return null;
-  env.HTTPS_PROXY = proxyUrl;
-  env.https_proxy = proxyUrl;
-  env.HTTP_PROXY = proxyUrl;
-  env.http_proxy = proxyUrl;
-  const hasNoProxy = ['NO_PROXY', 'no_proxy'].some(k => typeof env[k] === 'string' && env[k].trim() !== '');
-  if (!hasNoProxy) {
-    env.NO_PROXY = DEFAULT_NO_PROXY;
-    env.no_proxy = DEFAULT_NO_PROXY;
-  }
-  return proxyUrl;
+  return applyProxyEnv(env, proxyUrl);
 }
 
 function connectorPath() {
@@ -2162,6 +2334,10 @@ module.exports = {
   connectorSocketPath,
   connectorPath,
   parseChromiumProxyString,
+  parseGsettingsProxyOutput,
+  parseKioslavercProxy,
+  parseProxyServerSwitch,
+  syncProxyEnvSync,
   syncProxyEnvFromSystem,
   autostartStatus,
   setAutostart,

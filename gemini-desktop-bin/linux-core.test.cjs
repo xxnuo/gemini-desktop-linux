@@ -997,3 +997,97 @@ test('focusWebContentsIfWindowFocused guards unfocused, hidden, minimized, and a
     assert.equal(directWc.focusCalls, 1);
   }
 });
+
+test('syncProxyEnvSync resolves proxy synchronously from CLI switch, GNOME gsettings, or KDE kioslaverc', async t => {
+  await t.test('parses --proxy-server and --proxy-bypass-list CLI switches', st => {
+    const {linux} = loadLinuxWithMocks(st);
+    assert.equal(linux.parseProxyServerSwitch('http://127.0.0.1:7897'), 'http://127.0.0.1:7897');
+    assert.equal(linux.parseProxyServerSwitch('127.0.0.1:7897'), 'http://127.0.0.1:7897');
+    assert.equal(linux.parseProxyServerSwitch('http=127.0.0.1:7898;https=127.0.0.1:7897'), 'http://127.0.0.1:7897');
+    assert.equal(linux.parseProxyServerSwitch('socks5://127.0.0.1:1080'), 'socks5://127.0.0.1:1080');
+
+    const env = {};
+    const url = linux.syncProxyEnvSync({
+      env,
+      proxySwitch: 'http://127.0.0.1:7897',
+      proxyBypassSwitch: 'localhost;127.0.0.1,.local',
+    });
+    assert.equal(url, 'http://127.0.0.1:7897');
+    assert.equal(env.HTTPS_PROXY, 'http://127.0.0.1:7897');
+    assert.equal(env.NO_PROXY, 'localhost,127.0.0.1,.local');
+  });
+
+  await t.test('parses GNOME manual proxy and ignore-hosts from gsettings', st => {
+    const {linux} = loadLinuxWithMocks(st);
+    const sample = [
+      "org.gnome.system.proxy mode 'manual'",
+      "org.gnome.system.proxy ignore-hosts ['localhost', '127.0.0.1', '::1']",
+      "org.gnome.system.proxy.http host '127.0.0.1'",
+      'org.gnome.system.proxy.http port 7897',
+      "org.gnome.system.proxy.https host '127.0.0.1'",
+      'org.gnome.system.proxy.https port 7897',
+    ].join('\n');
+    const env = {};
+    const url = linux.syncProxyEnvSync({
+      env,
+      proxySwitch: '',
+      readGsettings: () => sample,
+      readKioslaverc: () => null,
+    });
+    assert.equal(url, 'http://127.0.0.1:7897');
+    assert.equal(env.HTTPS_PROXY, 'http://127.0.0.1:7897');
+    assert.equal(env.HTTP_PROXY, 'http://127.0.0.1:7897');
+    assert.equal(env.NO_PROXY, 'localhost,127.0.0.1,::1');
+  });
+
+  await t.test('ignores GNOME gsettings when mode is none and falls back to KDE kioslaverc', st => {
+    const {linux} = loadLinuxWithMocks(st);
+    const kdeSample = [
+      '[Proxy Settings]',
+      'ProxyType=1',
+      'httpsProxy=http://127.0.0.1 7897',
+      'NoProxyFor=localhost,127.0.0.1',
+    ].join('\n');
+    const env = {};
+    const url = linux.syncProxyEnvSync({
+      env,
+      proxySwitch: '',
+      readGsettings: () => "org.gnome.system.proxy mode 'none'\n",
+      readKioslaverc: () => kdeSample,
+    });
+    assert.equal(url, 'http://127.0.0.1:7897');
+    assert.equal(env.HTTPS_PROXY, 'http://127.0.0.1:7897');
+    assert.equal(env.NO_PROXY, 'localhost,127.0.0.1');
+
+    const kdeSocksReversed = [
+      '[Proxy Settings]',
+      'ProxyType=1',
+      'socksProxy=127.0.0.1 1080',
+      'NoProxyFor=example.com',
+      'ReversedException=true',
+    ].join('\n');
+    const envSocks = {};
+    const socksUrl = linux.syncProxyEnvSync({
+      env: envSocks,
+      proxySwitch: '',
+      readGsettings: () => null,
+      readKioslaverc: () => kdeSocksReversed,
+    });
+    assert.equal(socksUrl, 'socks5://127.0.0.1:1080');
+    assert.equal(envSocks.NO_PROXY, 'localhost,127.0.0.1,::1');
+  });
+
+  await t.test('does not override explicit proxy env vars', st => {
+    const {linux} = loadLinuxWithMocks(st);
+    let called = false;
+    const env = {HTTPS_PROXY: 'http://127.0.0.1:9999'};
+    const url = linux.syncProxyEnvSync({
+      env,
+      proxySwitch: 'http://127.0.0.1:7897',
+      readGsettings: () => { called = true; return ''; },
+    });
+    assert.equal(url, null);
+    assert.equal(called, false);
+    assert.equal(env.HTTPS_PROXY, 'http://127.0.0.1:9999');
+  });
+});
