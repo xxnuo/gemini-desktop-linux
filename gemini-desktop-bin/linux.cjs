@@ -763,6 +763,18 @@ function toggleMainWindow(win, showFn, hideFn) {
   }
 }
 
+function focusWebContentsIfWindowFocused(win, target) {
+  if (!win || win.isDestroyed?.()) return false;
+  if (typeof win.isVisible === 'function' && !win.isVisible()) return false;
+  if (typeof win.isMinimized === 'function' && win.isMinimized()) return false;
+  if (typeof win.isFocused === 'function' && !win.isFocused()) return false;
+  const wc = target && typeof target.focus === 'function' ? target : target?.webContents;
+  if (!wc || wc.isDestroyed?.()) return false;
+  if (typeof wc.isFocused === 'function' && wc.isFocused()) return false;
+  wc.focus();
+  return true;
+}
+
 function syncMinichatMouseEvents(win, state, stopPoll) {
   if (!state) return;
   if (state.ignoresMouseEvents) {
@@ -2185,6 +2197,7 @@ module.exports = {
   hideMainWindow,
   showMainWindow,
   toggleMainWindow,
+  focusWebContentsIfWindowFocused,
   trackMinichatBounds,
   syncMinichatMouseEvents,
   listWindowSources,

@@ -1147,6 +1147,21 @@
     "fix": "function $FN($E, $T) { let n = () => { if ($E !== null) { if ($E.isDestroyed()) return; if ((typeof $E.isVisible == \"function\" && !$E.isVisible()) || (typeof $E.isMinimized == \"function\" && $E.isMinimized()) || (typeof $E.isFocused == \"function\" && !$E.isFocused())) return; $E.focus(); } let i = $GET_WC($E, $T); i && !i.isDestroyed() && i.focus(); }; n(), (typeof setImmediate == \"function\" ? setImmediate : i => setTimeout(i, 0))(() => { $T?.shouldSkipDeferredFocus?.() || n(); }); }"
   },
   {
+    "id": "linux-focus-main-view-only-when-focused",
+    "language": "JavaScript",
+    "files": ["src/main.js"],
+    "metadata": {"expectedMatches": "1"},
+    "rule": {
+      "kind": "function_declaration",
+      "pattern": "function $FN() { $COND || $VIEW.webContents.focus() }",
+      "all": [
+        {"has": {"pattern": "!$WIN || $WIN.isDestroyed() || !$WIN.isVisible()", "stopBy": "end"}},
+        {"has": {"pattern": "$VIEW.webContents.isDestroyed()", "stopBy": "end"}}
+      ]
+    },
+    "fix": "function $FN() { $COND || require(\"./linux.cjs\").focusWebContentsIfWindowFocused($WIN, $VIEW); }"
+  },
+  {
     "id": "linux-signin-close-focus-only-when-open",
     "language": "JavaScript",
     "files": ["src/main.js"],

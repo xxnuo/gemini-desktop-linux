@@ -389,6 +389,17 @@ function registerOverlayIpc() {
   });
 }
 
+function focusWebContentsIfWindowFocused(win, wc) {
+  if (!win || win.isDestroyed?.()) return false;
+  if (typeof win.isVisible === 'function' && !win.isVisible()) return false;
+  if (typeof win.isMinimized === 'function' && win.isMinimized()) return false;
+  if (typeof win.isFocused === 'function' && !win.isFocused()) return false;
+  if (!wc || wc.isDestroyed?.()) return false;
+  if (typeof wc.isFocused === 'function' && wc.isFocused()) return false;
+  wc.focus?.();
+  return true;
+}
+
 function open(explicitWin, options = {}) {
   const win = getTargetWindow(explicitWin);
   if (!win || !win.contentView) return false;
@@ -402,11 +413,11 @@ function open(explicitWin, options = {}) {
       win.contentView.addChildView(activeView);
     } catch {}
     syncBounds();
-    try { activeView.webContents.focus?.(); } catch {}
+    try { focusWebContentsIfWindowFocused(win, activeView.webContents); } catch {}
     return true;
   }
 
-  close();
+  close({skipFocus: true});
   const {WebContentsView} = require('electron');
   const view = new WebContentsView({
     webPreferences: {
@@ -445,7 +456,7 @@ function open(explicitWin, options = {}) {
       }
     });
     view.webContents.loadURL('app://bundle/src/whats_new/whats_new.html');
-    view.webContents.focus?.();
+    focusWebContentsIfWindowFocused(win, view.webContents);
   } catch {
     close();
     return false;
@@ -480,7 +491,7 @@ function close(options = {}) {
   if (!options.skipFocus) {
     try {
       const mainWc = hooks?.findMainWebContents?.();
-      if (mainWc && !mainWc.isDestroyed?.()) mainWc.focus?.();
+      focusWebContentsIfWindowFocused(win, mainWc);
     } catch {}
   }
 }
@@ -616,4 +627,5 @@ module.exports = {
   buildLocalizedPayload,
   loadReleaseNotes,
   defaultStateFile,
+  focusWebContentsIfWindowFocused,
 };

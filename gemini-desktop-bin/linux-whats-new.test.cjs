@@ -104,3 +104,40 @@ test('buildLocalizedPayload localizes release-notes.json for zh_CN, zh_TW, and e
   assert.equal(en.labels.tab_changelog, 'Update History');
   assert.equal(en.releasesUrl, 'https://github.com/xxnuo/gemini-desktop-linux/releases');
 });
+
+test('focusWebContentsIfWindowFocused skips unfocused, hidden, minimized, or already-focused targets', () => {
+  const makeWin = (overrides = {}) => ({
+    isDestroyed: () => false,
+    isVisible: () => true,
+    isMinimized: () => false,
+    isFocused: () => true,
+    ...overrides,
+  });
+  const makeWc = (overrides = {}) => ({
+    focusCalls: 0,
+    isDestroyed: () => false,
+    isFocused: () => false,
+    focus() { this.focusCalls += 1; },
+    ...overrides,
+  });
+
+  const unfocusedWc = makeWc();
+  assert.equal(wn.focusWebContentsIfWindowFocused(makeWin({isFocused: () => false}), unfocusedWc), false);
+  assert.equal(unfocusedWc.focusCalls, 0);
+
+  const hiddenWc = makeWc();
+  assert.equal(wn.focusWebContentsIfWindowFocused(makeWin({isVisible: () => false}), hiddenWc), false);
+  assert.equal(hiddenWc.focusCalls, 0);
+
+  const minimizedWc = makeWc();
+  assert.equal(wn.focusWebContentsIfWindowFocused(makeWin({isMinimized: () => true}), minimizedWc), false);
+  assert.equal(minimizedWc.focusCalls, 0);
+
+  const alreadyFocusedWc = makeWc({isFocused: () => true});
+  assert.equal(wn.focusWebContentsIfWindowFocused(makeWin(), alreadyFocusedWc), false);
+  assert.equal(alreadyFocusedWc.focusCalls, 0);
+
+  const validWc = makeWc();
+  assert.equal(wn.focusWebContentsIfWindowFocused(makeWin(), validWc), true);
+  assert.equal(validWc.focusCalls, 1);
+});

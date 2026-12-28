@@ -928,4 +928,72 @@ test('1.30.5 linux-patches.json preserves narrow settings sidebar width and wire
 
   assert.ok(byId.get('linux-connector-disconnect-cua-reset'), 'missing linux-connector-disconnect-cua-reset');
   assert.ok(byId.get('linux-minichat-wayland-plain-shape'), 'missing linux-minichat-wayland-plain-shape');
+
+  const focusMainRule = byId.get('linux-focus-main-view-only-when-focused');
+  assert.ok(focusMainRule, 'missing linux-focus-main-view-only-when-focused');
+  assert.match(focusMainRule.fix, /focusWebContentsIfWindowFocused\(\$WIN, \$VIEW\)/);
+});
+
+test('focusWebContentsIfWindowFocused guards unfocused, hidden, minimized, and already-focused views', t => {
+  const {linux} = loadLinuxWithMocks(t);
+
+  const makeWin = (overrides = {}) => ({
+    isDestroyed: () => false,
+    isVisible: () => true,
+    isMinimized: () => false,
+    isFocused: () => true,
+    ...overrides,
+  });
+
+  const makeWc = (overrides = {}) => {
+    const wc = {
+      focusCalls: 0,
+      isDestroyed: () => false,
+      isFocused: () => false,
+      focus() { this.focusCalls += 1; },
+      ...overrides,
+    };
+    return wc;
+  };
+
+  // Unfocused window (e.g. stale BaseWindow focus event during KDE Wayland Alt+Tab/Win+Tab) must not call wc.focus()
+  {
+    const wc = makeWc();
+    assert.equal(linux.focusWebContentsIfWindowFocused(makeWin({isFocused: () => false}), {webContents: wc}), false);
+    assert.equal(wc.focusCalls, 0);
+  }
+
+  // Hidden, minimized, destroyed, or missing windows must not call wc.focus()
+  for (const win of [
+    null,
+    makeWin({isDestroyed: () => true}),
+    makeWin({isVisible: () => false}),
+    makeWin({isMinimized: () => true}),
+  ]) {
+    const wc = makeWc();
+    assert.equal(linux.focusWebContentsIfWindowFocused(win, {webContents: wc}), false);
+    assert.equal(wc.focusCalls, 0);
+  }
+
+  // Destroyed or already-focused WebContents must not trigger redundant wc.focus() / xdg_activation_v1
+  {
+    const destroyedWc = makeWc({isDestroyed: () => true});
+    assert.equal(linux.focusWebContentsIfWindowFocused(makeWin(), {webContents: destroyedWc}), false);
+    assert.equal(destroyedWc.focusCalls, 0);
+
+    const alreadyFocusedWc = makeWc({isFocused: () => true});
+    assert.equal(linux.focusWebContentsIfWindowFocused(makeWin(), {webContents: alreadyFocusedWc}), false);
+    assert.equal(alreadyFocusedWc.focusCalls, 0);
+  }
+
+  // Focused, visible, non-minimized window with unfocused WebContentsView or WebContents focuses cleanly
+  {
+    const viewWc = makeWc();
+    assert.equal(linux.focusWebContentsIfWindowFocused(makeWin(), {webContents: viewWc}), true);
+    assert.equal(viewWc.focusCalls, 1);
+
+    const directWc = makeWc();
+    assert.equal(linux.focusWebContentsIfWindowFocused(makeWin(), directWc), true);
+    assert.equal(directWc.focusCalls, 1);
+  }
 });
