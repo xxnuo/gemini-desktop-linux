@@ -3,6 +3,76 @@
   "repoUrl": "https://github.com/xxnuo/gemini-desktop-linux",
   "releases": [
     {
+      "tag": "v1.30.5-3",
+      "version": "1.30.5",
+      "pkgrel": 3,
+      "previousTag": "v1.30.5-2",
+      "date": "2026-12-29",
+      "title": {
+        "zh_CN": "连接器在线心跳保活与 HTTP/2 防断连修复",
+        "zh_TW": "連接器線上心跳保活與 HTTP/2 防斷線修復",
+        "en": "Connector Online Heartbeat & HTTP/2 Connection Stability Fixes"
+      },
+      "summary": {
+        "zh_CN": "修复长时间空闲或长任务期间本地主机偶发被判定为断开的问题：将 RegisterDevice 心跳从 600 秒缩短至 240 秒以持续低于 5 分钟在线阈值，将 HTTP/2 连接池空闲超时提至 5 分钟保持长连常热，并将无数据 Ping 间隔从 20 秒调至 310 秒以消除 Google gRPC 的 too_many_pings 强杀断连。",
+        "zh_TW": "修復長時間閒置或長任務期間本地主機偶發被判定為斷線的問題：將 RegisterDevice 心跳從 600 秒縮短至 240 秒以持續低於 5 分鐘線上閾值，將 HTTP/2 連線池閒置逾時提至 5 分鐘保持長連常熱，並將無資料 Ping 間隔從 20 秒調至 310 秒以消除 Google gRPC 的 too_many_pings 強制斷線。",
+        "en": "Fixes intermittent local-host disconnect reports after idle periods or during long Tasks: shortens the RegisterDevice heartbeat from 600s to 240s to stay under the 5-minute online window, raises HTTP/2 idle connection timeout to 5 minutes to avoid cold-dial races on new turns, and increases the HTTP/2 ping interval from 20s to 310s to prevent Google gRPC ENHANCE_YOUR_CALM too_many_pings disconnects."
+      },
+      "highlights": [
+        {
+          "title": {
+            "zh_CN": "保持设备在线状态与 HTTP/2 长连常热",
+            "zh_TW": "保持裝置線上狀態與 HTTP/2 長連常熱",
+            "en": "Keep Device Registration Online & HTTP/2 Connections Warm"
+          },
+          "desc": {
+            "zh_CN": "将 gemini-connector 的 RegisterDevice 心跳周期从 600s 调整为 240s，并将 gRPC Transport 的 IdleConnTimeout 从 90s 提升至 5m，避免新对话轮次遭遇设备在线状态降级及冷建连导致的 ConnectAck 延迟。",
+            "zh_TW": "將 gemini-connector 的 RegisterDevice 心跳週期從 600s 調整為 240s，並將 gRPC Transport 的 IdleConnTimeout 從 90s 提升至 5m，避免新對話輪次遭遇裝置線上狀態降級及冷建連導致的 ConnectAck 延遲。",
+            "en": "Shortens gemini-connector's RegisterDevice heartbeat from 600s to 240s and extends the gRPC transport IdleConnTimeout from 90s to 5m, preventing device online-status downgrade past 5 minutes and eliminating cold-dial ConnectAck latency on new turns."
+          },
+          "location": {
+            "zh_CN": "设置 → Tasks",
+            "zh_TW": "設定 → Tasks",
+            "en": "Settings → Tasks"
+          },
+          "target": {
+            "tab": "tasks"
+          }
+        },
+        {
+          "title": {
+            "zh_CN": "修复 HTTP/2 too_many_pings 触发 GOAWAY 断连",
+            "zh_TW": "修復 HTTP/2 too_many_pings 觸發 GOAWAY 斷線",
+            "en": "Fix HTTP/2 ENHANCE_YOUR_CALM too_many_pings Disconnects"
+          },
+          "desc": {
+            "zh_CN": "将 http2SendPingTimeout 从 20s 调整为 310s，高于 Google gRPC 服务端默认 5 分钟无数据 Ping 限频，避免空闲流被服务端以 ENHANCE_YOUR_CALM（too_many_pings）关闭连接。",
+            "zh_TW": "將 http2SendPingTimeout 從 20s 調整為 310s，高於 Google gRPC 服務端預設 5 分鐘無資料 Ping 限頻，避免閒置串流被服務端以 ENHANCE_YOUR_CALM（too_many_pings）關閉連線。",
+            "en": "Raises http2SendPingTimeout from 20s to 310s to stay above Google gRPC's 5-minute minimum ping interval without data, preventing idle streams from being terminated with GOAWAY ENHANCE_YOUR_CALM (too_many_pings)."
+          },
+          "location": {
+            "zh_CN": "设置 → Tasks",
+            "zh_TW": "設定 → Tasks",
+            "en": "Settings → Tasks"
+          },
+          "target": {
+            "tab": "tasks"
+          }
+        }
+      ],
+      "notes": {
+        "zh_CN": [
+          "在 internal/rpc 单元测试中补充了 SendPingTimeout 与 IdleConnTimeout 下限校验。"
+        ],
+        "zh_TW": [
+          "在 internal/rpc 單元測試中補充了 SendPingTimeout 與 IdleConnTimeout 下限校驗。"
+        ],
+        "en": [
+          "Added lower-bound assertions for SendPingTimeout and IdleConnTimeout in internal/rpc unit tests."
+        ]
+      }
+    },
+    {
       "tag": "v1.30.5-2",
       "version": "1.30.5",
       "pkgrel": 2,

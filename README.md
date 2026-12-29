@@ -450,6 +450,8 @@ make test
 | `0ea1c8f` | 2026-12-28 | 版本发布 | 更新 README 并准备 `v1.30.5-1` 更新说明与发布 |
 | `45f3bb7` | 2026-12-29 | Wayland 窗口 | 窗口未获焦时跳过主视图与更新弹窗的 `webContents.focus()`，修复 KDE Wayland 切窗触发 `demandsAttention`（Issue #20 / PR #21） |
 | `da1b75f` | 2026-12-29 | 连接器 | 拉起 `gemini-connector` 前同步解析 CLI、GNOME `gsettings` 与 KDE `kioslaverc` 桌面代理配置，消除启动竞态（PR #19） |
+| `f1fa13e` | 2026-12-29 | 版本发布 | 发布版本更新至 `v1.30.5-2` |
+| `906f138` | 2026-12-29 | 连接器 | 调整 `RegisterDevice` 心跳为 240s、HTTP/2 空闲超时为 5m、Ping 间隔为 310s，消除 `too_many_pings` 断连并保持在线状态与长连常热 |
 
 </details>
 

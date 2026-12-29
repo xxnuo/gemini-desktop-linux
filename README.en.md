@@ -450,6 +450,8 @@ The notes below summarize the Linux porting work and feature changes since `7595
 | `0ea1c8f` | 2026-12-28 | Release | Update README and prepare `v1.30.5-1` release notes and release |
 | `45f3bb7` | 2026-12-29 | Wayland Window | Guard main view and What's New `webContents.focus()` against unfocused windows to fix KDE Wayland `demandsAttention` on Alt+Tab/Meta+Tab (Issue #20 / PR #21) |
 | `da1b75f` | 2026-12-29 | Connector | Resolve CLI, GNOME `gsettings`, and KDE `kioslaverc` desktop proxy settings synchronously before spawning `gemini-connector` (PR #19) |
+| `f1fa13e` | 2026-12-29 | Release | Bump release to `v1.30.5-2` |
+| `906f138` | 2026-12-29 | Connector | Shorten `RegisterDevice` heartbeat to 240s, extend HTTP/2 idle timeout to 5m, and raise ping interval to 310s to eliminate `too_many_pings` disconnects and keep device status and connections warm |
 
 </details>
 
