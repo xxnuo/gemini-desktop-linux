@@ -447,6 +447,9 @@ make test
 | `2af18a3` | 2026-12-28 | 版本发布 | 发布版本更新至 `v1.28.7-4` |
 | `b098cf8` | 2026-12-28 | 上游升级 | 跟进上游 `1.30.5`（补丁重适配、CUA 新工具、`userAlias` Cookie 校验、`getForegroundWindowBounds`） |
 | `18bc260` | 2026-12-28 | 深度适配 | 实现纯 Go AT-SPI2/SoM（`read_screen`/`read_som`/`click_element`）、`type` 像素稳定化、Wayland MiniChat `plain` 形状与窄屏设置页等 1.30.5 深度修复与实测 |
+| `0ea1c8f` | 2026-12-28 | 版本发布 | 更新 README 并准备 `v1.30.5-1` 更新说明与发布 |
+| `45f3bb7` | 2026-12-29 | Wayland 窗口 | 窗口未获焦时跳过主视图与更新弹窗的 `webContents.focus()`，修复 KDE Wayland 切窗触发 `demandsAttention`（Issue #20 / PR #21） |
+| `da1b75f` | 2026-12-29 | 连接器 | 拉起 `gemini-connector` 前同步解析 CLI、GNOME `gsettings` 与 KDE `kioslaverc` 桌面代理配置，消除启动竞态（PR #19） |
 
 </details>
 

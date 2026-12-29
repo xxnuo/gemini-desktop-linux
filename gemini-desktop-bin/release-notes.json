@@ -3,6 +3,76 @@
   "repoUrl": "https://github.com/xxnuo/gemini-desktop-linux",
   "releases": [
     {
+      "tag": "v1.30.5-2",
+      "version": "1.30.5",
+      "pkgrel": 2,
+      "previousTag": "v1.30.5-1",
+      "date": "2026-12-29",
+      "title": {
+        "zh_CN": "Wayland 窗口焦点激活防护与连接器桌面代理同步解析",
+        "zh_TW": "Wayland 視窗焦點啟用防護與連接器桌面代理同步解析",
+        "en": "Wayland Focus Activation Guard & Synchronous Connector Desktop Proxy"
+      },
+      "summary": {
+        "zh_CN": "修复 KDE Plasma Wayland 下使用 Alt+Tab / Meta+Tab 切离窗口时因未获焦主视图调用 webContents.focus() 触发 xdg_activation_v1 导致任务栏图标变橙色（demandsAttention）并撑开自动隐藏面板的问题；在拉起 gemini-connector 前同步解析 CLI 代理参数、GNOME gsettings 与 KDE kioslaverc 系统代理设置，消除桌面代理启动竞态。",
+        "zh_TW": "修復 KDE Plasma Wayland 下使用 Alt+Tab / Meta+Tab 切離視窗時因未獲焦主檢視呼叫 webContents.focus() 觸發 xdg_activation_v1 導致工作列圖示變橘色（demandsAttention）並撐開自動隱藏面板的問題；在啟動 gemini-connector 前同步解析 CLI 代理參數、GNOME gsettings 與 KDE kioslaverc 系統代理設定，消除桌面代理啟動競態。",
+        "en": "Fixes spurious xdg_activation_v1 requests (orange demandsAttention taskbar icon and stuck auto-hide panels) on KDE Plasma Wayland when switching away with Alt+Tab or Meta+Tab by guarding unfocused webContents.focus() calls; and resolves CLI proxy switches, GNOME gsettings, and KDE kioslaverc proxy settings synchronously before spawning gemini-connector to eliminate the startup race condition."
+      },
+      "highlights": [
+        {
+          "title": {
+            "zh_CN": "Wayland 窗口失焦时跳过主视图 webContents.focus()",
+            "zh_TW": "Wayland 視窗失焦時略過主檢視 webContents.focus()",
+            "en": "Guard Main View webContents.focus() Against Unfocused Windows"
+          },
+          "desc": {
+            "zh_CN": "新增 focusWebContentsIfWindowFocused() 与 ast-grep 规则 linux-focus-main-view-only-when-focused，同时保护主视图聚焦辅助函数与「新版本更新内容」弹窗，在窗口未获焦、隐藏、最小化或视图已获焦时跳过冗余 focus() 调用，避免 KDE Plasma Wayland 切窗触发 demandsAttention（Issue #20 / PR #21）。",
+            "zh_TW": "新增 focusWebContentsIfWindowFocused() 與 ast-grep 規則 linux-focus-main-view-only-when-focused，同時保護主檢視聚焦輔助函式與「新版本更新內容」彈窗，在視窗未獲焦、隱藏、最小化或檢視已獲焦時略過冗餘 focus() 呼叫，避免 KDE Plasma Wayland 切窗觸發 demandsAttention（Issue #20 / PR #21）。",
+            "en": "Adds focusWebContentsIfWindowFocused() and the linux-focus-main-view-only-when-focused ast-grep patch, guarding both the upstream main-view focus helper and the What's New overlay so unfocused, hidden, minimized, or already-focused views never emit spurious xdg_activation_v1 requests on KDE Plasma Wayland (Issue #20 / PR #21)."
+          },
+          "location": {
+            "zh_CN": "主窗口与更新说明弹窗",
+            "zh_TW": "主視窗與更新說明彈窗",
+            "en": "Main window & What's New dialog"
+          },
+          "target": {
+            "tab": "general"
+          }
+        },
+        {
+          "title": {
+            "zh_CN": "拉起连接器前同步解析桌面系统代理",
+            "zh_TW": "啟動連接器前同步解析桌面系統代理",
+            "en": "Synchronous Desktop System Proxy Resolution Before Spawning Connector"
+          },
+          "desc": {
+            "zh_CN": "在 connectorSocketPath() 中通过 syncProxyEnvSync() 同步读取 --proxy-server / --proxy-bypass-list、GNOME gsettings（含 ignore-hosts）及 KDE kioslaverc（含 socksProxy 与 ReversedException 处理），在未显式配置 shell 代理环境变量的桌面环境中彻底避免 gemini-connector 首次建连超时（PR #19）。",
+            "zh_TW": "在 connectorSocketPath() 中透過 syncProxyEnvSync() 同步讀取 --proxy-server / --proxy-bypass-list、GNOME gsettings（含 ignore-hosts）及 KDE kioslaverc（含 socksProxy 與 ReversedException 處理），在未明確設定 shell 代理環境變數的桌面環境中徹底避免 gemini-connector 首次連線逾時（PR #19）。",
+            "en": "Invokes syncProxyEnvSync() inside connectorSocketPath() right before spawning gemini-connector, reading --proxy-server / --proxy-bypass-list, GNOME gsettings (including ignore-hosts), and KDE kioslaverc (including socksProxy and ReversedException handling) while preserving explicit shell proxy env vars and keeping the async PAC fallback (PR #19)."
+          },
+          "location": {
+            "zh_CN": "设置 → Tasks",
+            "zh_TW": "設定 → Tasks",
+            "en": "Settings → Tasks"
+          },
+          "target": {
+            "tab": "tasks"
+          }
+        }
+      ],
+      "notes": {
+        "zh_CN": [
+          "补齐了 focusWebContentsIfWindowFocused()、What's New 焦点守卫与 syncProxyEnvSync()（CLI / GNOME / KDE）回归单元测试。"
+        ],
+        "zh_TW": [
+          "補齊了 focusWebContentsIfWindowFocused()、What's New 焦點守衛與 syncProxyEnvSync()（CLI / GNOME / KDE）回歸單元測試。"
+        ],
+        "en": [
+          "Added regression unit tests covering focusWebContentsIfWindowFocused(), What's New overlay focus guards, and syncProxyEnvSync() across CLI switches, GNOME gsettings, and KDE kioslaverc."
+        ]
+      }
+    },
+    {
       "tag": "v1.30.5-1",
       "version": "1.30.5",
       "pkgrel": 1,
