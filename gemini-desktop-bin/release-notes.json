@@ -968,14 +968,14 @@
       "items": [
         {
           "title": {
-            "zh_CN": "7 个内置增强脚本（独立开关）",
-            "zh_TW": "7 個內建增強腳本（獨立開關）",
-            "en": "7 Built-in Enhancement Scripts"
+            "zh_CN": "8 个内置增强脚本（独立开关）",
+            "zh_TW": "8 個內建增強腳本（獨立開關）",
+            "en": "8 Built-in Enhancement Scripts"
           },
           "desc": {
-            "zh_CN": "包含全宽聊天（wide-chat.js）、导出对话（export-chat.js，位于对话右上角 ⋮ 菜单）、自动允许操作（auto-allow-actions.js，位于输入框左下角工具栏，内置远程计算机防误触）、默认 Tasks 模式（default-tasks-mode.js）、任务模式思考程度（task-thinking-level.js，@run-at document-start）、带记录新开任务（continue-in-new-task.js，位于对话右上角 ⋮ 菜单）与语音输入后自动聚焦（focus-input-after-voice.js）。",
-            "zh_TW": "包含全寬聊天（wide-chat.js）、匯出對話（export-chat.js，位於對話右上角 ⋮ 選單）、自動允許操作（auto-allow-actions.js，位於輸入框左下角工具列，內建遠端電腦防誤觸）、預設 Tasks 模式（default-tasks-mode.js）、任務模式思考程度（task-thinking-level.js，@run-at document-start）、帶紀錄新開任務（continue-in-new-task.js，位於對話右上角 ⋮ 選單）與語音輸入後自動聚焦（focus-input-after-voice.js）。",
-            "en": "Includes wide-chat.js (full-width layout), export-chat.js (conversation top-right ⋮ menu), auto-allow-actions.js (input bottom-left toolbar with remote computer guard), default-tasks-mode.js (auto-switch to Tasks), task-thinking-level.js (@run-at document-start), continue-in-new-task.js (conversation top-right ⋮ menu), and focus-input-after-voice.js (Focus Input After Voice)."
+            "zh_CN": "包含全宽聊天（wide-chat.js）、导出对话（export-chat.js，位于对话右上角 ⋮ 菜单）、自动允许操作（auto-allow-actions.js，位于输入框左下角工具栏，内置远程计算机防误触）、默认 Tasks 模式（default-tasks-mode.js）、任务模式思考程度（task-thinking-level.js，@run-at document-start）、带记录新开任务（continue-in-new-task.js，位于对话右上角 ⋮ 菜单）、语音输入后自动聚焦（focus-input-after-voice.js）与代码块智能自动折行（wrap-code-blocks.js）。",
+            "zh_TW": "包含全寬聊天（wide-chat.js）、匯出對話（export-chat.js，位於對話右上角 ⋮ 選單）、自動允許操作（auto-allow-actions.js，位於輸入框左下角工具列，內建遠端電腦防誤觸）、預設 Tasks 模式（default-tasks-mode.js）、任務模式思考程度（task-thinking-level.js，@run-at document-start）、帶紀錄新開任務（continue-in-new-task.js，位於對話右上角 ⋮ 選單）、語音輸入後自動聚焦（focus-input-after-voice.js）與程式碼區塊智慧自動折行（wrap-code-blocks.js）。",
+            "en": "Includes wide-chat.js (full-width layout), export-chat.js (conversation top-right ⋮ menu), auto-allow-actions.js (input bottom-left toolbar with remote computer guard), default-tasks-mode.js (auto-switch to Tasks), task-thinking-level.js (@run-at document-start), continue-in-new-task.js (conversation top-right ⋮ menu), focus-input-after-voice.js (Focus Input After Voice), and wrap-code-blocks.js (smart Markdown & text code block word wrap)."
           },
           "location": {
             "zh_CN": "设置 → 脚本 → 内置脚本",

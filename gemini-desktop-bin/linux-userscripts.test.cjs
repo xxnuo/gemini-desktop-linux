@@ -945,6 +945,7 @@ test('bundled built-in scripts have valid metadata, i18n, and syntax', () => {
     assert.ok(filenames.includes('task-thinking-level.js'));
     assert.ok(filenames.includes('continue-in-new-task.js'));
     assert.ok(filenames.includes('focus-input-after-voice.js'));
+    assert.ok(filenames.includes('wrap-code-blocks.js'));
 
     const messages = mgr.getState().messages;
     assert.ok(messages.btn_wrap_on && messages.btn_wrap_on.length > 0, `${locale} should define btn_wrap_on`);
@@ -975,6 +976,10 @@ test('bundled built-in scripts have valid metadata, i18n, and syntax', () => {
         assert.equal(s.runAt, 'document-idle');
       }
       if (s.filename === 'focus-input-after-voice.js') {
+        assert.equal(s.target, 'all');
+        assert.equal(s.runAt, 'document-idle');
+      }
+      if (s.filename === 'wrap-code-blocks.js') {
         assert.equal(s.target, 'all');
         assert.equal(s.runAt, 'document-idle');
       }
@@ -1127,6 +1132,9 @@ function createMiniDomStub() {
     get children() {
       return this.childNodes.filter(n => n.nodeType === 1);
     }
+    get firstChild() {
+      return this.childNodes[0] || null;
+    }
     get id() {
       return this._id;
     }
@@ -1176,6 +1184,11 @@ function createMiniDomStub() {
     getAttribute(k) {
       if (k === 'href' && this.href) return this.href;
       return this.attrs.has(k) ? this.attrs.get(k) : null;
+    }
+    removeAttribute(k) {
+      this.attrs.delete(k);
+      if (k === 'id') this._id = '';
+      if (k === 'class') this._className = '';
     }
     appendChild(node) {
       if (node.parentNode) node.parentNode.removeChild(node);
@@ -3989,5 +4002,252 @@ test('built-in focus-input-after-voice.js restores focus & Quill caret, supports
     simulateDocClick(micBtn);
     t.mock.timers.tick(500);
     assert.equal(document.activeElement, micBtn);
+  }
+});
+
+test('built-in wrap-code-blocks.js wraps markdown/text by default, toggles per block, handles streaming/minichat, and cleans up', async t => {
+  t.mock.timers.enable({apis: ['setTimeout', 'Date']});
+  const realBuiltinDir = path.join(__dirname, '..', 'userscripts');
+
+  function setupWrapEnv(url, opts = {}) {
+    const {env} = makeTempEnv(t);
+    const mgr = userscripts._createManagerForTests({
+      env,
+      builtinDir: realBuiltinDir,
+      electron: {app: {getLocale: () => opts.locale || 'zh_CN'}},
+      console: {log() {}, warn() {}, error() {}},
+    });
+    mgr.saveConfig({enabled: false, autoReload: false, enabledBuiltins: ['wrap-code-blocks.js']});
+
+    const wc = makeVmWebContents(url);
+    t.after(() => { try { wc._window.__geminiUserscripts?.cleanupAll?.(); } catch {} });
+
+    const {document, MiniElement, MiniText} = createMiniDomStub();
+    document.createElementNS = (_ns, tag) => new MiniElement(tag);
+    const h = (tag, attrs = {}, children = []) => {
+      const el = new MiniElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === 'class') el.className = v;
+        else if (k === 'id') el.id = v;
+        else el.setAttribute(k, v);
+      }
+      for (const c of children) {
+        el.appendChild(typeof c === 'string' ? new MiniText(c) : c);
+      }
+      return el;
+    };
+
+    const makeCodeBlock = ({headerLabel, dataLang, codeClass, text = 'line', omitHeader = false, omitButtons = false} = {}) => {
+      const codeAttrs = {class: codeClass || 'code-container formatted'};
+      if (dataLang) codeAttrs['data-code-language'] = dataLang;
+      const codeEl = h('code', codeAttrs, [text]);
+      const preEl = h('pre', {}, [codeEl]);
+      const containerChildren = [];
+      if (!omitHeader) {
+        const decoChildren = [];
+        if (headerLabel !== undefined) decoChildren.push(h('span', {}, [headerLabel]));
+        if (!omitButtons) {
+          decoChildren.push(h('div', {class: 'buttons'}, [
+            h('gem-icon-button', {class: 'download-button'}, [h('button', {'aria-label': '下载代码'})]),
+            h('gem-icon-button', {class: 'copy-button'}, [h('button', {'aria-label': '复制代码'})]),
+          ]));
+        }
+        containerChildren.push(h('div', {class: 'code-block-decoration'}, decoChildren));
+      }
+      containerChildren.push(preEl);
+      return h('code-block', {}, [h('div', {class: 'code-block'}, containerChildren)]);
+    };
+
+    const observers = [];
+    class FakeMutationObserver {
+      constructor(cb) {
+        this.cb = cb;
+        this.target = null;
+        this.disconnected = false;
+        observers.push(this);
+      }
+      observe(target) {
+        this.target = target;
+        this.disconnected = false;
+      }
+      disconnect() {
+        this.disconnected = true;
+      }
+    }
+
+    function emitMutation(record) {
+      for (const obs of observers) {
+        if (!obs.disconnected) obs.cb([record]);
+      }
+    }
+
+    const winListeners = new Map();
+    let resetMiniChatCb = null;
+    let unsubResetCalls = 0;
+    const geminiNative = opts.withMiniChatHooks
+      ? {
+          onResetMiniChat(cb) {
+            resetMiniChatCb = cb;
+            return () => { unsubResetCalls++; };
+          },
+        }
+      : undefined;
+
+    Object.assign(wc._ctx, {
+      document,
+      MutationObserver: FakeMutationObserver,
+      geminiNative,
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, new Set());
+        winListeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        winListeners.get(type)?.delete(fn);
+      },
+    });
+    wc._ctx.window = wc._ctx;
+
+    return {
+      mgr,
+      wc,
+      document,
+      h,
+      makeCodeBlock,
+      observers,
+      emitMutation,
+      winListeners,
+      triggerResetMiniChat: () => resetMiniChatCb?.(),
+      getUnsubResetCalls: () => unsubResetCalls,
+    };
+  }
+
+  // 1. Language-aware default wrap + button placement + per-block toggle
+  {
+    const env = setupWrapEnv('https://gemini.google.com/app/wrap-test', {locale: 'zh_CN'});
+    const mdBlock = env.makeCodeBlock({headerLabel: 'Markdown', dataLang: 'markdown', codeClass: 'code-container language-markdown'});
+    const txtClassBlock = env.makeCodeBlock({headerLabel: 'Text', codeClass: 'code-container language-plaintext'});
+    const headerOnlyTextBlock = env.makeCodeBlock({headerLabel: 'Plain Text', codeClass: 'code-container'});
+    const zhPlainBlock = env.makeCodeBlock({headerLabel: '纯文本', codeClass: 'code-container'});
+    const pyBlock = env.makeCodeBlock({headerLabel: 'Python', dataLang: 'python', codeClass: 'code-container language-python'});
+    const genericBlock = env.makeCodeBlock({headerLabel: 'Code', codeClass: 'code-container'});
+
+    for (const b of [mdBlock, txtClassBlock, headerOnlyTextBlock, zhPlainBlock, pyBlock, genericBlock]) {
+      env.document.body.appendChild(b);
+    }
+
+    await env.mgr.injectIntoWebContents(env.wc);
+
+    assert.equal(mdBlock.getAttribute('data-gdu-code-wrap'), 'on');
+    assert.equal(txtClassBlock.getAttribute('data-gdu-code-wrap'), 'on');
+    assert.equal(headerOnlyTextBlock.getAttribute('data-gdu-code-wrap'), 'on');
+    assert.equal(zhPlainBlock.getAttribute('data-gdu-code-wrap'), 'on');
+    assert.equal(pyBlock.getAttribute('data-gdu-code-wrap'), 'off');
+    assert.equal(genericBlock.getAttribute('data-gdu-code-wrap'), 'off');
+
+    // Toggle button sits first inside .buttons (before download/copy) and does not break header language span
+    const mdButtons = mdBlock.querySelector('.buttons');
+    const mdWrapBtn = mdBlock.querySelector('button[data-gdu-code-wrap-btn="1"]');
+    assert.ok(mdWrapBtn, 'markdown block should have wrap toggle button');
+    assert.equal(mdButtons.children[0], mdWrapBtn, 'wrap button should be inserted before native buttons');
+    assert.equal(mdWrapBtn.getAttribute('aria-pressed'), 'true');
+    assert.match(mdWrapBtn.getAttribute('title'), /已开启/);
+    assert.equal(mdBlock.querySelector('.code-block-decoration span').textContent, 'Markdown');
+
+    const pyWrapBtn = pyBlock.querySelector('button[data-gdu-code-wrap-btn="1"]');
+    assert.ok(pyWrapBtn, 'python block should also have wrap toggle button');
+    assert.equal(pyWrapBtn.getAttribute('aria-pressed'), 'false');
+    assert.match(pyWrapBtn.getAttribute('title'), /已关闭/);
+
+    // Click toggles per block and stops propagation
+    let stopped = false;
+    let prevented = false;
+    mdWrapBtn.dispatchEvent({
+      type: 'click',
+      target: mdWrapBtn,
+      preventDefault() { prevented = true; },
+      stopPropagation() { stopped = true; },
+    });
+    assert.equal(prevented, true);
+    assert.equal(stopped, true);
+    assert.equal(mdBlock.getAttribute('data-gdu-code-wrap'), 'off');
+    assert.equal(mdBlock.getAttribute('data-gdu-code-wrap-manual'), '1');
+    assert.equal(mdWrapBtn.getAttribute('aria-pressed'), 'false');
+
+    pyWrapBtn.click();
+    assert.equal(pyBlock.getAttribute('data-gdu-code-wrap'), 'on');
+    assert.equal(pyBlock.getAttribute('data-gdu-code-wrap-manual'), '1');
+    assert.equal(pyWrapBtn.getAttribute('aria-pressed'), 'true');
+  }
+
+  // 2. Streaming code block hydration + preserving manual toggle across streaming updates
+  {
+    const env = setupWrapEnv('https://gemini.google.com/app/wrap-stream', {locale: 'en'});
+    await env.mgr.injectIntoWebContents(env.wc);
+
+    // Block arrives before header/language is rendered
+    const streamingBlock = env.makeCodeBlock({omitHeader: true, codeClass: 'code-container'});
+    env.document.body.appendChild(streamingBlock);
+    env.emitMutation({type: 'childList', target: env.document.body, addedNodes: [streamingBlock]});
+    t.mock.timers.tick(50);
+
+    assert.equal(streamingBlock.getAttribute('data-gdu-code-wrap'), 'off');
+    assert.equal(streamingBlock.querySelector('button[data-gdu-code-wrap-btn="1"]'), null);
+
+    // Header + markdown language arrive later in stream
+    const inner = streamingBlock.querySelector('.code-block');
+    const deco = env.h('div', {class: 'code-block-decoration'}, [
+      env.h('span', {}, ['Markdown']),
+      env.h('div', {class: 'buttons'}, [
+        env.h('gem-icon-button', {class: 'copy-button'}, [env.h('button', {'aria-label': 'Copy'})]),
+      ]),
+    ]);
+    inner.insertBefore(deco, inner.firstChild);
+    streamingBlock.querySelector('code').setAttribute('data-code-language', 'markdown');
+    env.emitMutation({type: 'childList', target: inner, addedNodes: [deco]});
+    t.mock.timers.tick(50);
+
+    assert.equal(streamingBlock.getAttribute('data-gdu-code-wrap'), 'on');
+    const btn = streamingBlock.querySelector('button[data-gdu-code-wrap-btn="1"]');
+    assert.ok(btn, 'toggle button should mount once decoration arrives');
+    assert.match(btn.getAttribute('title'), /Word wrap: On/);
+
+    // User manually turns wrap off; subsequent streaming chunk must NOT override it back to on
+    btn.click();
+    assert.equal(streamingBlock.getAttribute('data-gdu-code-wrap'), 'off');
+
+    const chunk = env.h('span', {class: 'hljs-bullet'}, ['- item']);
+    streamingBlock.querySelector('code').appendChild(chunk);
+    env.emitMutation({type: 'childList', target: streamingBlock.querySelector('code'), addedNodes: [chunk]});
+    t.mock.timers.tick(50);
+
+    assert.equal(streamingBlock.getAttribute('data-gdu-code-wrap'), 'off', 'manual toggle must persist across streaming mutations');
+    assert.equal(btn.getAttribute('aria-pressed'), 'false');
+  }
+
+  // 3. Mini Chat reset hook + full cleanup
+  {
+    const env = setupWrapEnv('https://gemini.google.com/minichat', {locale: 'zh_TW', withMiniChatHooks: true});
+    await env.mgr.injectIntoWebContents(env.wc, {surface: 'minichat'});
+
+    const miniMd = env.makeCodeBlock({headerLabel: 'Markdown', dataLang: 'markdown'});
+    env.document.body.appendChild(miniMd);
+    env.triggerResetMiniChat();
+    t.mock.timers.tick(50);
+
+    assert.equal(miniMd.getAttribute('data-gdu-code-wrap'), 'on');
+    const miniBtn = miniMd.querySelector('button[data-gdu-code-wrap-btn="1"]');
+    assert.ok(miniBtn);
+    assert.match(miniBtn.getAttribute('title'), /已開啟/);
+    assert.ok(env.document.head.querySelector('style[data-gemini-userscript="wrap-code-blocks.js"]'));
+
+    // Cleanup removes styles, buttons, attributes, observers, and listeners
+    env.wc._window.__geminiUserscripts.cleanupAll();
+    assert.equal(env.document.querySelectorAll('button[data-gdu-code-wrap-btn="1"]').length, 0);
+    assert.equal(miniMd.getAttribute('data-gdu-code-wrap'), null);
+    assert.equal(miniMd.getAttribute('data-gdu-code-wrap-manual'), null);
+    assert.equal(env.document.head.querySelector('style[data-gemini-userscript="wrap-code-blocks.js"]'), null);
+    assert.ok(env.observers.every(o => o.disconnected));
+    assert.equal(env.winListeners.get('popstate')?.size || 0, 0);
+    assert.equal(env.getUnsubResetCalls(), 1);
   }
 });
