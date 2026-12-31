@@ -64,6 +64,14 @@ class ReleaseNotesTest(unittest.TestCase):
                     if "elementId" in target:
                         self.assertRegex(target["elementId"], r"^[a-zA-Z0-9_-]{1,80}$")
 
+    def test_render_v1_31_1_1(self):
+        md = render_release_notes.render_release_notes(self.data, "v1.31.1-1")
+        self.assertIsNotNone(md)
+        self.assertIn("1.31.1", md)
+        self.assertIn("wrap-code-blocks.js", md)
+        self.assertIn("LIVE_CUA_CONFIRM", md)
+        self.assertIn("https://github.com/xxnuo/gemini-desktop-linux/compare/v1.30.5-3...v1.31.1-1", md)
+
     def test_render_v1_30_5_3(self):
         md = render_release_notes.render_release_notes(self.data, "v1.30.5-3")
         self.assertIsNotNone(md)

@@ -3,6 +3,79 @@
   "repoUrl": "https://github.com/xxnuo/gemini-desktop-linux",
   "releases": [
     {
+      "tag": "v1.31.1-1",
+      "version": "1.31.1",
+      "pkgrel": 1,
+      "previousTag": "v1.30.5-3",
+      "date": "2026-12-31",
+      "title": {
+        "zh_CN": "跟进上游 1.31.1 与内置代码块智能自动折行脚本",
+        "zh_TW": "跟進上游 1.31.1 與內建程式碼區塊智慧自動折行腳本",
+        "en": "Upstream 1.31.1 Adaptation & Built-in Smart Code Block Word-Wrap Script"
+      },
+      "summary": {
+        "zh_CN": "同步上游 Gemini Desktop 1.31.1 并重适配全部 107 条主进程与设置页补丁，对齐 gemini-connector 新增的 LIVE_CUA_CONFIRM / LIVE_CUA_POINTER_READY IPC 命令；同时新增内置增强脚本「代码块智能自动折行」（wrap-code-blocks.js），默认对 Markdown 与纯文本类代码块自动折行并在每个代码块右上角工具栏提供一键切换按钮。",
+        "zh_TW": "同步上游 Gemini Desktop 1.31.1 並重適配全部 107 條主程序與設定頁補丁，對齊 gemini-connector 新增的 LIVE_CUA_CONFIRM / LIVE_CUA_POINTER_READY IPC 指令；同時新增內建增強腳本「程式碼區塊智慧自動折行」（wrap-code-blocks.js），預設對 Markdown 與純文字類程式碼區塊自動折行並在每個程式碼區塊右上角工具列提供一鍵切換按鈕。",
+        "en": "Upgrades the upstream base to Gemini Desktop 1.31.1 with all 107 ast-grep patches re-verified and aligns gemini-connector with the new LIVE_CUA_CONFIRM and LIVE_CUA_POINTER_READY IPC commands; also adds the built-in wrap-code-blocks.js userscript to auto-wrap Markdown and plain-text code blocks with a per-block toolbar toggle."
+      },
+      "highlights": [
+        {
+          "title": {
+            "zh_CN": "新增内置脚本：代码块智能自动折行（wrap-code-blocks.js）",
+            "zh_TW": "新增內建腳本：程式碼區塊智慧自動折行（wrap-code-blocks.js）",
+            "en": "New Built-in Userscript: Smart Code Block Word-Wrap (wrap-code-blocks.js)"
+          },
+          "desc": {
+            "zh_CN": "新增内置增强脚本 wrap-code-blocks.js（@target all，同时覆盖主窗口与 Mini Chat），默认对 Markdown 与纯文本类代码块自动折行以消除横向滚动条，普通代码保持原排版，并在每个代码块右上角工具栏添加折行一键切换按钮（手动切换状态在流式输出期间保持不被覆盖）。",
+            "zh_TW": "新增內建增強腳本 wrap-code-blocks.js（@target all，同時涵蓋主視窗與 Mini Chat），預設對 Markdown 與純文字類程式碼區塊自動折行以消除橫向捲軸，一般程式碼維持原排版，並在每個程式碼區塊右上角工具列加入折行一鍵切換按鈕（手動切換狀態在串流輸出期間保持不被覆寫）。",
+            "en": "Adds the built-in wrap-code-blocks.js userscript (@target all, covering both the main window and Mini Chat). It automatically word-wraps Markdown and plain-text code blocks to avoid horizontal scrollbars while keeping regular code formatting intact, and adds a one-click wrap toggle button in each code block's top-right toolbar (preserving manual toggles during streaming output)."
+          },
+          "location": {
+            "zh_CN": "设置 → 脚本 → 内置脚本",
+            "zh_TW": "設定 → 腳本 → 內建腳本",
+            "en": "Settings → Scripts → Built-in scripts"
+          },
+          "target": {
+            "tab": "userscripts"
+          }
+        },
+        {
+          "title": {
+            "zh_CN": "跟进上游 1.31.1 桌面基线与连接器协议同步",
+            "zh_TW": "跟進上游 1.31.1 桌面基線與連接器協定同步",
+            "en": "Upstream 1.31.1 Desktop Baseline & Connector IPC Alignment"
+          },
+          "desc": {
+            "zh_CN": "同步上游 Gemini Desktop 1.31.1，重适配全部 107 条主进程与设置页补丁（含窗口/托盘/MiniChat 右键菜单、设置 IPC 与静默 Cookie 刷新），兼容新增的 ENABLE_LIVE_CUA 实验开关、连接器 extraArgs 动态管理机制及 LIVE_CUA_EVENT（confirm / pointer_hold）事件透传，并在 gemini-connector 中对齐 LIVE_CUA_CONFIRM / LIVE_CUA_POINTER_READY IPC 命令，同步上游新增 --cua-callout-* 样式令牌与意大利语翻译。",
+            "zh_TW": "同步上游 Gemini Desktop 1.31.1，重適配全部 107 條主程序與設定頁補丁（含視窗／系統匣／MiniChat 右鍵選單、設定 IPC 與靜默 Cookie 重新整理），相容新增的 ENABLE_LIVE_CUA 實驗開關、連接器 extraArgs 動態管理機制及 LIVE_CUA_EVENT（confirm / pointer_hold）事件透傳，並在 gemini-connector 中對齊 LIVE_CUA_CONFIRM / LIVE_CUA_POINTER_READY IPC 指令，同步上游新增 --cua-callout-* 樣式權杖與義大利語翻譯。",
+            "en": "Tracks upstream Gemini Desktop 1.31.1 and updates all 107 main-process and settings ast-grep patches (including window/tray/MiniChat context menu, settings IPC, and silent cookie refresh). Preserves compatibility with the new ENABLE_LIVE_CUA flag, dynamic connector extraArgs handling, and LIVE_CUA_EVENT (confirm / pointer_hold) passthrough, aligns gemini-connector with LIVE_CUA_CONFIRM and LIVE_CUA_POINTER_READY IPC commands, and ships upstream --cua-callout-* style tokens and Italian localization."
+          },
+          "location": {
+            "zh_CN": "设置 → 关于",
+            "zh_TW": "設定 → 關於",
+            "en": "Settings → About"
+          },
+          "target": {
+            "tab": "about"
+          }
+        }
+      ],
+      "notes": {
+        "zh_CN": [
+          "优化 linux-reserved-shortcuts 补丁为无硬编码混淆名的结构锚点，降低后续上游版本升级时的匹配漂移风险。",
+          "在 gemini-connector IPC 单元测试中补充了 LIVE_CUA_CONFIRM 与 LIVE_CUA_POINTER_READY 响应校验。"
+        ],
+        "zh_TW": [
+          "最佳化 linux-reserved-shortcuts 補丁為無硬編碼混淆名稱的結構錨點，降低後續上游版本升級時的比對漂移風險。",
+          "在 gemini-connector IPC 單元測試中補充了 LIVE_CUA_CONFIRM 與 LIVE_CUA_POINTER_READY 回應校驗。"
+        ],
+        "en": [
+          "Refactored the linux-reserved-shortcuts ast-grep rule to use a structural metavariable anchor instead of a minified identifier.",
+          "Added LIVE_CUA_CONFIRM and LIVE_CUA_POINTER_READY assertions to gemini-connector IPC unit tests."
+        ]
+      }
+    },
+    {
       "tag": "v1.30.5-3",
       "version": "1.30.5",
       "pkgrel": 3,

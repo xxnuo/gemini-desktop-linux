@@ -641,8 +641,8 @@ func (s *Server) handleMessage(msg *Message) bool {
 			}
 			s.sendReply(Reply{ID: msg.ID, OK: true, Status: status, Active: &active, ComputerUseEnabled: &enabled})
 		}
-	case "LIVE_CUA_START", "LIVE_CUA_STOP", "LIVE_CUA_AUDIO", "LIVE_CUA_MUTE", "LIVE_CUA_BARGE_IN":
-		// Upstream 1.30.5 recognizes Live CUA commands and replies unavailable until wired to a live backend.
+	case "LIVE_CUA_START", "LIVE_CUA_STOP", "LIVE_CUA_AUDIO", "LIVE_CUA_MUTE", "LIVE_CUA_BARGE_IN", "LIVE_CUA_CONFIRM", "LIVE_CUA_POINTER_READY":
+		// Upstream 1.31.1 recognizes Live CUA commands and replies unavailable until wired to a live backend.
 		if msg.ID != "" {
 			s.sendReply(Reply{ID: msg.ID, OK: false, Error: "live CUA is not available"})
 		}

@@ -894,8 +894,8 @@ func TestServer1287CuaAndFlagIPC(t *testing.T) {
 		t.Fatalf("unexpected CUA_STATUS push event: %#v", cuaEv)
 	}
 
-	// Upstream 1.30.5 Live CUA IPC commands return "live CUA is not available" rather than unknown cmd.
-	for i, liveCmd := range []string{"LIVE_CUA_START", "LIVE_CUA_STOP", "LIVE_CUA_AUDIO", "LIVE_CUA_MUTE", "LIVE_CUA_BARGE_IN"} {
+	// Upstream 1.31.1 Live CUA IPC commands return "live CUA is not available" rather than unknown cmd.
+	for i, liveCmd := range []string{"LIVE_CUA_START", "LIVE_CUA_STOP", "LIVE_CUA_AUDIO", "LIVE_CUA_MUTE", "LIVE_CUA_BARGE_IN", "LIVE_CUA_CONFIRM", "LIVE_CUA_POINTER_READY"} {
 		rep, _ := sendAndRecv(map[string]any{"id": fmt.Sprintf("live-%d", i), "cmd": liveCmd})
 		if rep.OK || rep.Error != "live CUA is not available" {
 			t.Fatalf("%s reply = %#v, want ok=false error='live CUA is not available'", liveCmd, rep)

@@ -36,7 +36,7 @@
       "pattern": "function $FN($CB) { $$$BODY }",
       "has": {"pattern": "\"Initializing Named Pipe IPC client to GeminiAppLauncher\"", "stopBy": "end"}
     },
-    "fix": "function $FN($CB) { us = $CB; fo = !0; require(\"./linux.cjs\").start($CB, ie, v); }"
+    "fix": "function $FN($CB) { us = $CB; ho = !0; require(\"./linux.cjs\").start($CB, ie, v); }"
   },
   {
     "id": "linux-send-helper",
@@ -60,7 +60,7 @@
       "pattern": "function $FN() { $$$BODY }",
       "has": {"pattern": "\"Cleaning up helper IPC connection\"", "stopBy": "end"}
     },
-    "fix": "function $FN() { require(\"./linux.cjs\").stop(); fo = !1; }"
+    "fix": "function $FN() { require(\"./linux.cjs\").stop(); ho = !1; }"
   },
   {
     "id": "linux-check-updates",
@@ -162,8 +162,11 @@
     "metadata": {"expectedMatches": "1"},
     "rule": {
       "kind": "function_declaration",
-      "pattern": "function $FN() { $$$BODY }",
-      "has": {"pattern": "Array.from(BF)", "stopBy": "end"}
+      "pattern": "function $FN() { return Array.from($SET) }",
+      "precedes": {
+        "kind": "function_declaration",
+        "has": {"pattern": "if (!$E || $E === \"None\") return !1", "stopBy": "end"}
+      }
     },
     "fix": "function $FN() { return []; }"
   },
@@ -368,7 +371,7 @@
         "stopBy": "end"
       }
     },
-    "fix": "if ($ARGS.includes(\"--hide\")) { $HIDE(); return; } if ($ARGS.includes(\"--toggle\")) { require(\"./linux.cjs\").toggleMainWindow(Wi(), Lt, $HIDE); return; } if ($ARGS.includes(\"--toggle-minichat\")) { vw({cmd: \"MINICHAT_TRIGGER\"}); return; }"
+    "fix": "if ($ARGS.includes(\"--hide\")) { $HIDE(); return; } if ($ARGS.includes(\"--toggle\")) { require(\"./linux.cjs\").toggleMainWindow(Wi(), Mt, $HIDE); return; } if ($ARGS.includes(\"--toggle-minichat\")) { Sw({cmd: \"MINICHAT_TRIGGER\"}); return; }"
   },
   {
     "id": "linux-minichat-toggle-on-launch",
@@ -421,7 +424,7 @@
       "pattern": "function $FN($E, $T, $N, $O) { $$$BODY }",
       "has": {"pattern": "\"top_bar_preload.js\"", "stopBy": "end"}
     },
-    "fix": "function $FN($E, $T, $N, $O) { Mg.reset(); let s = () => $v($E, {attachedContentWc: $N}); try { let m = lC.Menu.buildFromTemplate(cQ($T, s, $E, $O)); $E.setMenu?.(m); $E.setAutoHideMenuBar?.(!0); $E.setMenuBarVisibility?.(!1); } catch {} Mg.bindWindow($E); }"
+    "fix": "function $FN($E, $T, $N, $O) { Dg.reset(); let s = () => Xv($E, {attachedContentWc: $N}); try { let m = dC.Menu.buildFromTemplate(EQ($T, s, $E, $O)); $E.setMenu?.(m); $E.setAutoHideMenuBar?.(!0); $E.setMenuBarVisibility?.(!1); } catch {} Dg.bindWindow($E); }"
   },
   {
     "id": "linux-open-settings-ipc",
@@ -431,7 +434,7 @@
     "rule": {
       "pattern": "$F.ipcMain.on(\"gemini:open-conversation-subscribe\", ($E, $T) => { $$$BODY })"
     },
-    "fix": "$F.ipcMain.on(\"gemini:open-conversation-subscribe\", ($E, $T) => { $$$BODY }); $F.ipcMain.on(\"linux:get-desktop-settings-label\", (ev, lang) => { try { ev.returnValue = require(\"./linux.cjs\").desktopSettingsLabel(typeof lang === \"string\" ? lang : \"\"); } catch { ev.returnValue = \"Desktop settings\"; } }); $F.ipcMain.on(\"linux:open-settings\", ev => { try { if (!B(ev, J) || !uo(ev)) return; A && !A.isDestroyed() && cr(A, yi() ?? void 0); } catch {} })"
+    "fix": "$F.ipcMain.on(\"gemini:open-conversation-subscribe\", ($E, $T) => { $$$BODY }); $F.ipcMain.on(\"linux:get-desktop-settings-label\", (ev, lang) => { try { ev.returnValue = require(\"./linux.cjs\").desktopSettingsLabel(typeof lang === \"string\" ? lang : \"\"); } catch { ev.returnValue = \"Desktop settings\"; } }); $F.ipcMain.on(\"linux:open-settings\", ev => { try { if (!B(ev, J) || !fo(ev)) return; A && !A.isDestroyed() && cr(A, yi() ?? void 0); } catch {} })"
   },
   {
     "id": "linux-preload-early-userscripts",
@@ -845,9 +848,9 @@
     "files": ["src/main.js"],
     "metadata": {"expectedMatches": "1"},
     "rule": {
-      "pattern": "rE(qu)"
+      "pattern": "cE(ju)"
     },
-    "fix": "rE(qu), require(\"./linux.cjs\").initCuaControl({stopCua: () => wE({cmd: \"CUA_STOP\"})}), require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\").initConnectorBridge({setToken: Jl, clearAccount: pE, onTokenRequest: CE, isAuthenticated: () => $i !== \"\", onAuthChanged: () => Ig()}) : require(\"./linux.cjs\").initConnectorAuth({setToken: Jl, clearAccount: pE, onTokenRequest: CE, isAuthenticated: () => $i !== \"\", onAuthChanged: () => Ig(), sendSandboxPolicy: p => wE({cmd: \"SET_SANDBOX_POLICY\", command_sandbox: p.commandSandbox, restrict_file_tools: p.restrictFileTools, browser_tools: p.browserTools, browser_script_tools: p.browserScriptTools, use_antigravity_mcp: p.useAntigravityMcp, file_backups: p.fileBackups})})"
+    "fix": "cE(ju), require(\"./linux.cjs\").initCuaControl({stopCua: () => RE({cmd: \"CUA_STOP\"})}), require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\").initConnectorBridge({setToken: Zl, clearAccount: _E, onTokenRequest: AE, isAuthenticated: () => $i !== \"\", onAuthChanged: () => Og()}) : require(\"./linux.cjs\").initConnectorAuth({setToken: Zl, clearAccount: _E, onTokenRequest: AE, isAuthenticated: () => $i !== \"\", onAuthChanged: () => Og(), sendSandboxPolicy: p => RE({cmd: \"SET_SANDBOX_POLICY\", command_sandbox: p.commandSandbox, restrict_file_tools: p.restrictFileTools, browser_tools: p.browserTools, browser_script_tools: p.browserScriptTools, use_antigravity_mcp: p.useAntigravityMcp, file_backups: p.fileBackups})})"
   },
   {
     "id": "linux-tasks-auth-fields",
@@ -913,7 +916,7 @@
     "rule": {
       "pattern": "$K.handleIpc(\"settings:open-windows-update\", $HANDLER)"
     },
-    "fix": "$K.handleIpc(\"settings:open-windows-update\", $HANDLER), $K.handleIpc(\"settings:get-close-to-tray\", ev => { if (!B(ev, $)) return null; let msgs = require(\"./linux.cjs\").settingsMessages(); return {enabled: ie(\"closeToTray\", !0) !== !1, label: msgs.linux_close_to_tray_label, desc: msgs.linux_close_to_tray_desc}; }), $K.handleIpc(\"settings:set-close-to-tray\", (ev, val) => { if (!B(ev, $)) return {ok: !1, error: \"Unauthorized.\"}; let next = val !== !1; re(\"closeToTray\", next); return {ok: !0, enabled: ie(\"closeToTray\", !0) !== !1}; }), $K.handleIpc(\"settings:authorize-tasks\", async ev => { if (!B(ev, $)) return {ok: !1, error: \"Unauthorized.\"}; let auth = require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\"); let res = await auth.authorizeTasks(); await Ig(); return {...res, ...auth.connectorAuthFields()}; }), $K.handleIpc(\"settings:disconnect-tasks\", async ev => { if (!B(ev, $)) return {ok: !1, error: \"Unauthorized.\"}; let native = require(\"./linux-auth.cjs\").isNativeSignInEnabled(); if (native) await Di({summonToCursor: !1}); else require(\"./linux.cjs\").clearConnectorAuth(); await Ig(); return {ok: !0, ...(native ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\")).connectorAuthFields()}; }), $K.handleIpc(\"settings:set-sandbox-policy\", async (ev, patch) => { if (!B(ev, $)) return {ok: !1, error: \"Unauthorized.\"}; let res = await require(\"./linux.cjs\").setSandboxPolicy(patch); let native = require(\"./linux-auth.cjs\").isNativeSignInEnabled(); if (native && res && res.ok !== !1) { try { let ipcRes = await wE({cmd: \"SET_SANDBOX_POLICY\", command_sandbox: res.commandSandbox, restrict_file_tools: res.restrictFileTools, browser_tools: res.browserTools, browser_script_tools: res.browserScriptTools, use_antigravity_mcp: res.useAntigravityMcp, file_backups: res.fileBackups}); if (!ipcRes || ipcRes.ok === !1) h.warn(\"connector_ipc\", \"SET_SANDBOX_POLICY did not apply cleanly:\", ipcRes?.error || \"no reply\"); } catch (err) { h.warn(\"connector_ipc\", \"SET_SANDBOX_POLICY failed:\", err?.message || err); } } await Ig(); return {...res, ...(native ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\")).connectorAuthFields()}; }), require(\"./linux-userscripts.cjs\").registerSettingsIpc($K, ev => B(ev, $)), require(\"./linux-whats-new.cjs\").registerSettingsIpc($K, ev => B(ev, $), () => Xc())"
+    "fix": "$K.handleIpc(\"settings:open-windows-update\", $HANDLER), $K.handleIpc(\"settings:get-close-to-tray\", ev => { if (!B(ev, $)) return null; let msgs = require(\"./linux.cjs\").settingsMessages(); return {enabled: ie(\"closeToTray\", !0) !== !1, label: msgs.linux_close_to_tray_label, desc: msgs.linux_close_to_tray_desc}; }), $K.handleIpc(\"settings:set-close-to-tray\", (ev, val) => { if (!B(ev, $)) return {ok: !1, error: \"Unauthorized.\"}; let next = val !== !1; re(\"closeToTray\", next); return {ok: !0, enabled: ie(\"closeToTray\", !0) !== !1}; }), $K.handleIpc(\"settings:authorize-tasks\", async ev => { if (!B(ev, $)) return {ok: !1, error: \"Unauthorized.\"}; let auth = require(\"./linux-auth.cjs\").isNativeSignInEnabled() ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\"); let res = await auth.authorizeTasks(); await Og(); return {...res, ...auth.connectorAuthFields()}; }), $K.handleIpc(\"settings:disconnect-tasks\", async ev => { if (!B(ev, $)) return {ok: !1, error: \"Unauthorized.\"}; let native = require(\"./linux-auth.cjs\").isNativeSignInEnabled(); if (native) await Di({summonToCursor: !1}); else require(\"./linux.cjs\").clearConnectorAuth(); await Og(); return {ok: !0, ...(native ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\")).connectorAuthFields()}; }), $K.handleIpc(\"settings:set-sandbox-policy\", async (ev, patch) => { if (!B(ev, $)) return {ok: !1, error: \"Unauthorized.\"}; let res = await require(\"./linux.cjs\").setSandboxPolicy(patch); let native = require(\"./linux-auth.cjs\").isNativeSignInEnabled(); if (native && res && res.ok !== !1) { try { let ipcRes = await RE({cmd: \"SET_SANDBOX_POLICY\", command_sandbox: res.commandSandbox, restrict_file_tools: res.restrictFileTools, browser_tools: res.browserTools, browser_script_tools: res.browserScriptTools, use_antigravity_mcp: res.useAntigravityMcp, file_backups: res.fileBackups}); if (!ipcRes || ipcRes.ok === !1) h.warn(\"connector_ipc\", \"SET_SANDBOX_POLICY did not apply cleanly:\", ipcRes?.error || \"no reply\"); } catch (err) { h.warn(\"connector_ipc\", \"SET_SANDBOX_POLICY failed:\", err?.message || err); } } await Og(); return {...res, ...(native ? require(\"./linux-auth.cjs\") : require(\"./linux.cjs\")).connectorAuthFields()}; }), require(\"./linux-userscripts.cjs\").registerSettingsIpc($K, ev => B(ev, $)), require(\"./linux-whats-new.cjs\").registerSettingsIpc($K, ev => B(ev, $), () => Jc())"
   },
   {
     "id": "linux-settings-preload-authorize-tasks",
@@ -1199,7 +1202,7 @@
       "kind": "arrow_function",
       "pattern": "async () => { $DC = $ACCT, $LS = !1; let $R = $YR(\"startup_or_refresh\"); $OS = $R; let $S = Date.now(), $INFO = $FE?.getActiveAccountInfo?.() ?? $FE?.getRuntimeAuthInfo?.()?.accountInfo, $EXP = Number($INFO?.signinCookiesExpirationTimeMs), $HAD_COOKIES = $INFO?.hasSigninCookies !== !1 && Number.isFinite($EXP) && $EXP > $S, $A = !1; for (let $L = 1; $L <= $SB; $L++) { $$$LOOP } if ($I()) return; if ($NU({trigger: $R, overlayVisible: $SE, ok: $A, stoppedOnPrecondition: !$A && $FU === $AB, lastCause: $DA, durationMs: Date.now() - $S}), !$A) { $WC = null, $WD = null, $LA = !1, $LOG.warn(\"sign_in\", \"Cookie exchange failed after retry\"), $PT = $SE, $FAIL(\"cookie_exchange_failed\"); return } if ($LS = !0, $O0) { $WC = null, $WD = null, $LA = !1; return } $IO(), $UU = !1; let $SILENT_NATIVE = !$SE && $HAD_COOKIES && $R === \"startup_or_refresh\" && !$KG && !$AC; if ($Z && !$Z.isDestroyed()) if ($JR = !1, $SE && typeof $Z.on == \"function\") $DB($Z), $HE(), $FT(), $WC = null, $WD = null, $LA = !1, $II($Z); else { let $F = $SE; $F && $EA(), $CU(), $FT(); let $M = $WC, $Y = $WD, $D = $LA; $WC = null, $WD = null, $LA = !1; let $U = typeof $Z.getURL == \"function\" ? $Z.getURL() : \"\", $T = $IS_GEMINI($U) && !$IS_AUTH_URL($U); !$SILENT_NATIVE || !$T ? $II($Z) : $M && !$M.isDestroyed() && $M === $Z && !$M.isLoading?.() && !$M.isLoadingMainFrame?.() && (!$Y || $Y()) && $II($M), !$F && !$HAD_COOKIES && !$MC_VIS() ? $MC_RELOAD() : $D && $B0() } else { let $F = $SE; $F && $EA(), $CU(), $FT(); let $M = $LA; $WC = null, $WD = null, $LA = !1, $SILENT_NATIVE || ($JR = !0), !$F && !$HAD_COOKIES && !$MC_VIS() ? $MC_RELOAD() : $M && $B0() } }"
     },
-    "fix": "async () => { let _bg = require(\"./linux-auth.cjs\").consumeProactiveCookieRefresh(); $DC = $ACCT, $LS = !1; let $R = $YR(\"startup_or_refresh\"); $OS = $R; let $S = Date.now(), $INFO = $FE?.getActiveAccountInfo?.() ?? $FE?.getRuntimeAuthInfo?.()?.accountInfo, $EXP = Number($INFO?.signinCookiesExpirationTimeMs), $HAD_COOKIES = $INFO?.hasSigninCookies !== !1 && Number.isFinite($EXP) && $EXP > $S, $A = !1; _bg || $HAD_COOKIES || S2(); for (let $L = 1; $L <= $SB; $L++) { $$$LOOP } if ($I()) return; if ($NU({trigger: $R, overlayVisible: $SE, ok: $A, stoppedOnPrecondition: !$A && $FU === $AB, lastCause: $DA, durationMs: Date.now() - $S}), !$A) { $WC = null, $WD = null, $LA = !1, $LOG.warn(\"sign_in\", \"Cookie exchange failed after retry\"), $PT = $SE, $FAIL(\"cookie_exchange_failed\"), require(\"./linux-auth.cjs\").notifyCookieExchangeFailed(_bg); return } if ($LS = !0, $O0) { $WC = null, $WD = null, $LA = !1; return } $IO(), $UU = !1; let _silent = _bg && !$SE && $R === \"startup_or_refresh\", $SILENT_NATIVE = !$SE && $HAD_COOKIES && $R === \"startup_or_refresh\" && !$KG && !$AC; if ($Z && !$Z.isDestroyed()) { $JR = !1; if ($SE && typeof $Z.on == \"function\") { $DB($Z), $HE(), $FT(), $WC = null, $WD = null, $LA = !1, $II($Z); } else { let $F = $SE; $F && $EA(), $CU(), $FT(); let $M = $WC, $Y = $WD, $D = $LA; $WC = null, $WD = null, $LA = !1; let $U = typeof $Z.getURL == \"function\" ? $Z.getURL() : \"\", $T = $IS_GEMINI($U) && !$IS_AUTH_URL($U); if (!($SILENT_NATIVE || _silent) || !$T) $II($Z); else if ($M && !$M.isDestroyed() && $M === $Z && !$M.isLoading?.() && !$M.isLoadingMainFrame?.() && (!$Y || $Y())) $II($M); if ((!_silent && !$F && !$HAD_COOKIES && !$MC_VIS()) || (_silent && !$MC_VIS() && yD() === \"initial\")) $MC_RELOAD(); else if ($D) $B0(); } } else { let $F = $SE; $F && $EA(), $CU(), $FT(); let $M = $LA; $WC = null, $WD = null, $LA = !1, ($SILENT_NATIVE || _silent) || ($JR = !0); if ((!_silent && !$F && !$HAD_COOKIES && !$MC_VIS()) || (_silent && !$MC_VIS() && yD() === \"initial\")) $MC_RELOAD(); else if ($M) $B0(); } }"
+    "fix": "async () => { let _bg = require(\"./linux-auth.cjs\").consumeProactiveCookieRefresh(); $DC = $ACCT, $LS = !1; let $R = $YR(\"startup_or_refresh\"); $OS = $R; let $S = Date.now(), $INFO = $FE?.getActiveAccountInfo?.() ?? $FE?.getRuntimeAuthInfo?.()?.accountInfo, $EXP = Number($INFO?.signinCookiesExpirationTimeMs), $HAD_COOKIES = $INFO?.hasSigninCookies !== !1 && Number.isFinite($EXP) && $EXP > $S, $A = !1; _bg || $HAD_COOKIES || k2(); for (let $L = 1; $L <= $SB; $L++) { $$$LOOP } if ($I()) return; if ($NU({trigger: $R, overlayVisible: $SE, ok: $A, stoppedOnPrecondition: !$A && $FU === $AB, lastCause: $DA, durationMs: Date.now() - $S}), !$A) { $WC = null, $WD = null, $LA = !1, $LOG.warn(\"sign_in\", \"Cookie exchange failed after retry\"), $PT = $SE, $FAIL(\"cookie_exchange_failed\"), require(\"./linux-auth.cjs\").notifyCookieExchangeFailed(_bg); return } if ($LS = !0, $O0) { $WC = null, $WD = null, $LA = !1; return } $IO(), $UU = !1; let _silent = _bg && !$SE && $R === \"startup_or_refresh\", $SILENT_NATIVE = !$SE && $HAD_COOKIES && $R === \"startup_or_refresh\" && !$KG && !$AC; if ($Z && !$Z.isDestroyed()) { $JR = !1; if ($SE && typeof $Z.on == \"function\") { $DB($Z), $HE(), $FT(), $WC = null, $WD = null, $LA = !1, $II($Z); } else { let $F = $SE; $F && $EA(), $CU(), $FT(); let $M = $WC, $Y = $WD, $D = $LA; $WC = null, $WD = null, $LA = !1; let $U = typeof $Z.getURL == \"function\" ? $Z.getURL() : \"\", $T = $IS_GEMINI($U) && !$IS_AUTH_URL($U); if (!($SILENT_NATIVE || _silent) || !$T) $II($Z); else if ($M && !$M.isDestroyed() && $M === $Z && !$M.isLoading?.() && !$M.isLoadingMainFrame?.() && (!$Y || $Y())) $II($M); if ((!_silent && !$F && !$HAD_COOKIES && !$MC_VIS()) || (_silent && !$MC_VIS() && ND() === \"initial\")) $MC_RELOAD(); else if ($D) $B0(); } } else { let $F = $SE; $F && $EA(), $CU(), $FT(); let $M = $LA; $WC = null, $WD = null, $LA = !1, ($SILENT_NATIVE || _silent) || ($JR = !0); if ((!_silent && !$F && !$HAD_COOKIES && !$MC_VIS()) || (_silent && !$MC_VIS() && ND() === \"initial\")) $MC_RELOAD(); else if ($M) $B0(); } }"
   },
   {
     "id": "linux-turn-lifecycle-republish-on-start",
@@ -1258,7 +1261,7 @@
         "stopBy": "end"
       }
     },
-    "fix": "$T.webContents.on(\"render-process-gone\", ($E, $N) => { $ST.handleRenderProcessGone($T, $N) }), require(\"./linux.cjs\").attachMinichatContextMenu($T, params => Rne(params, $T.webContents, () => { $T.isDestroyed() || $T.webContents.isDestroyed() || $T.webContents.reloadIgnoringCache(); }), delta => { w.activeNativeDialogCount = Math.max(0, w.activeNativeDialogCount + delta); })"
+    "fix": "$T.webContents.on(\"render-process-gone\", ($E, $N) => { $ST.handleRenderProcessGone($T, $N) }), require(\"./linux.cjs\").attachMinichatContextMenu($T, params => Gne(params, $T.webContents, () => { $T.isDestroyed() || $T.webContents.isDestroyed() || $T.webContents.reloadIgnoringCache(); }), delta => { b.activeNativeDialogCount = Math.max(0, b.activeNativeDialogCount + delta); })"
   },
   {
     "id": "linux-cdp-configure",

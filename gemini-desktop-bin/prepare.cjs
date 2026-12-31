@@ -11,7 +11,7 @@ const rules = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
 const mainPath = path.join(application, 'src/main.js');
 const main = fs.readFileSync(mainPath);
 const actual = createHash('sha256').update(main).digest('hex');
-const expected = '9374662de74706b2a636b6ac79fc8e553b5621174c1b3d64a1595be3e1d4c8a6';
+const expected = '3fe20c4b91f7a85675a9cc5eaf9cfe4214dad18f66aaa93dac0a6a40280d3a54';
 if (actual !== expected) {
   throw new Error(
     `The upstream src/main.js bundle changed (expected sha256=${expected}, got ${actual}). Review the ast-grep rules.`
@@ -64,7 +64,7 @@ function resolveUpstreamVersion() {
       if (match && match[1].trim()) return match[1].trim();
     } catch {}
   }
-  return '1.30.5';
+  return '1.31.1';
 }
 
 const packageJsonPath = path.join(application, 'package.json');

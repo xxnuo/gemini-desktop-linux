@@ -201,7 +201,7 @@ function getAppVersion() {
     const pkg = require('../package.json');
     if (pkg && typeof pkg.version === 'string' && pkg.version.trim()) return pkg.version.trim();
   } catch {}
-  return '1.30.5';
+  return '1.31.1';
 }
 
 function isTruthyEnv(name) {

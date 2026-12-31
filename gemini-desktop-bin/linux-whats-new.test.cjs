@@ -76,14 +76,14 @@ test('sanitizeNavTarget allows only known tabs and safe element IDs', () => {
 
 test('buildLocalizedPayload localizes release-notes.json for zh_CN, zh_TW, and en', () => {
   const data = wn.loadReleaseNotes();
-  const zh = wn.buildLocalizedPayload({notesData: data, currentVersion: '1.30.5', locale: 'zh_CN', mode: 'upgrade'});
-  const tw = wn.buildLocalizedPayload({notesData: data, currentVersion: '1.30.5', locale: 'zh_TW', mode: 'welcome'});
-  const en = wn.buildLocalizedPayload({notesData: data, currentVersion: '1.30.5', locale: 'en_US', mode: 'manual'});
+  const zh = wn.buildLocalizedPayload({notesData: data, currentVersion: '1.31.1', locale: 'zh_CN', mode: 'upgrade'});
+  const tw = wn.buildLocalizedPayload({notesData: data, currentVersion: '1.31.1', locale: 'zh_TW', mode: 'welcome'});
+  const en = wn.buildLocalizedPayload({notesData: data, currentVersion: '1.31.1', locale: 'en_US', mode: 'manual'});
 
   assert.equal(zh.locale, 'zh_CN');
   assert.equal(zh.mode, 'upgrade');
-  assert.equal(zh.currentRelease.tag, 'v1.30.5-3');
-  assert.equal(wn.resolveCurrentReleaseKey(data, '1.30.5'), 'v1.30.5-3');
+  assert.equal(zh.currentRelease.tag, 'v1.31.1-1');
+  assert.equal(wn.resolveCurrentReleaseKey(data, '1.31.1'), 'v1.31.1-1');
   assert.match(zh.labels.dialog_title_upgrade, /已更新/);
   assert.equal(zh.labels.tab_whats_new, '本次更新');
   assert.equal(zh.labels.tab_guide, 'Linux 专属功能');
