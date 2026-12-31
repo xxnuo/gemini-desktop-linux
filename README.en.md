@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-Unofficial Linux port of the official Google Gemini desktop app for `x86_64` and `aarch64`. Built on top of Windows Teamfood `1.30.5`, it runs the official application resources via Electron while using a Rust native module and a Go connector for Linux desktop integration, local Tasks, and Computer Control.
+Unofficial Linux port of the official Google Gemini desktop app for `x86_64` and `aarch64`. Built on top of Windows Teamfood `1.31.1`, it runs the official application resources via Electron while using a Rust native module and a Go connector for Linux desktop integration, local Tasks, and Computer Control.
 
 ## Installation
 
@@ -452,6 +452,9 @@ The notes below summarize the Linux porting work and feature changes since `7595
 | `da1b75f` | 2026-12-29 | Connector | Resolve CLI, GNOME `gsettings`, and KDE `kioslaverc` desktop proxy settings synchronously before spawning `gemini-connector` (PR #19) |
 | `f1fa13e` | 2026-12-29 | Release | Bump release to `v1.30.5-2` |
 | `906f138` | 2026-12-29 | Connector | Shorten `RegisterDevice` heartbeat to 240s, extend HTTP/2 idle timeout to 5m, and raise ping interval to 310s to eliminate `too_many_pings` disconnects and keep device status and connections warm |
+| `1fbed6b` | 2026-12-29 | Release | Bump release to `v1.30.5-3` |
+| `0d13e34` | 2026-12-30 | Built-in Scripts | Add built-in `wrap-code-blocks.js` script to auto-wrap Markdown and plain-text code blocks with a per-block header toggle |
+| `a2229db` | 2026-12-31 | Upstream | Upgrade to upstream `1.31.1` (re-adapt 10 main-process patches, align `LIVE_CUA_CONFIRM` / `LIVE_CUA_POINTER_READY` IPC, and prepare `v1.31.1-1` release notes) |
 
 </details>
 

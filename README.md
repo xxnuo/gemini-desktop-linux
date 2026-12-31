@@ -2,7 +2,7 @@
 
 中文 | [English](README.en.md)
 
-Google 官方 Gemini 桌面应用的非官方 Linux 移植版，面向 `x86_64` 与 `aarch64`。项目以 Windows Teamfood `1.30.5` 为上游，通过 Electron 运行官方应用资源，并用 Rust 原生模块和 Go 连接器实现 Linux 桌面集成、本地 Tasks 与电脑控制。
+Google 官方 Gemini 桌面应用的非官方 Linux 移植版，面向 `x86_64` 与 `aarch64`。项目以 Windows Teamfood `1.31.1` 为上游，通过 Electron 运行官方应用资源，并用 Rust 原生模块和 Go 连接器实现 Linux 桌面集成、本地 Tasks 与电脑控制。
 
 ## 安装
 
@@ -452,6 +452,9 @@ make test
 | `da1b75f` | 2026-12-29 | 连接器 | 拉起 `gemini-connector` 前同步解析 CLI、GNOME `gsettings` 与 KDE `kioslaverc` 桌面代理配置，消除启动竞态（PR #19） |
 | `f1fa13e` | 2026-12-29 | 版本发布 | 发布版本更新至 `v1.30.5-2` |
 | `906f138` | 2026-12-29 | 连接器 | 调整 `RegisterDevice` 心跳为 240s、HTTP/2 空闲超时为 5m、Ping 间隔为 310s，消除 `too_many_pings` 断连并保持在线状态与长连常热 |
+| `1fbed6b` | 2026-12-29 | 版本发布 | 发布版本更新至 `v1.30.5-3` |
+| `0d13e34` | 2026-12-30 | 内置脚本 | 新增「代码块智能自动折行」（`wrap-code-blocks.js`）内置脚本，默认对 Markdown 与纯文本代码块折行并支持右上角单块切换 |
+| `a2229db` | 2026-12-31 | 上游升级 | 跟进上游 `1.31.1`（重适配 10 条主进程补丁、对齐 `LIVE_CUA_CONFIRM` / `LIVE_CUA_POINTER_READY` IPC 并准备 `v1.31.1-1` 更新说明） |
 
 </details>
 
