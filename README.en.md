@@ -4,6 +4,20 @@
 
 Unofficial Linux port of the official Google Gemini desktop app for `x86_64` and `aarch64`. Built on top of Windows Teamfood `1.31.1`, it runs the official application resources via Electron while using a Rust native module and a Go connector for Linux desktop integration, local Tasks, and Computer Control.
 
+## Screenshots
+
+**Main Window (Tasks Mode)**
+
+![Gemini Desktop main window in Tasks mode](assets/screenshots/main-tasks.png)
+
+**Settings → Tasks**
+
+![Settings - Tasks](assets/screenshots/settings-tasks.png)
+
+**Settings → Scripts**
+
+![Settings - Scripts](assets/screenshots/settings-scripts.png)
+
 ## Installation
 
 Arch Linux users can install from the AUR (the prebuilt `-bin` package from CI is recommended, as it does not require fetching the upstream bundle or compiling locally):
@@ -45,14 +59,33 @@ After installation, launch **Gemini** from your application menu or run `gemini-
 - Supports Mini Chat, launch on startup (falling back to `gemini-desktop` on non-FHS systems, or overriding via `GEMINI_DESKTOP_EXEC`), and silent startup with `--hide`. You can open Settings directly with `gemini-desktop --open-settings`, or toggle the main window and Mini Chat with `--toggle` / `--toggle-minichat`. Downloads synchronously call `setSavePath` into `~/Downloads` in `will-download` with desktop notifications on failure.
 - Global shortcuts on Wayland rely on your desktop environment's `xdg-desktop-portal` backend providing `GlobalShortcuts`. Wayland screen/window sharing reuses a persistent ScreenCast Portal capture session for fresh screenshots on each send when optional dependencies `python-gobject`, `gst-plugin-pipewire`, `gst-plugins-base`, and `gst-plugins-good` are installed (falling back automatically to Electron `desktopCapturer` if absent). Window context and text insertion rely on AT-SPI support in the target application. X11 can fall back to the clipboard and XTEST; fallback text insertion overwrites the current clipboard contents.
 - Experimental **Speak to Window** honors `speakToWindowEnabled` from `settings.json` (overridable via `GEMINI_ENABLE_SPEAK_TO_WINDOW=true/false`; default shortcut: `Alt+Shift+D`). AT-SPI skips non-editable focused nodes to locate `EditableText`, and Wayland clipboard fallback prefers `wayland-data-control`.
-- **Settings → Scripts** manages built-in scripts (full-width chat layout [`userscripts/wide-chat.js`](userscripts/wide-chat.js), conversation export [`userscripts/export-chat.js`](userscripts/export-chat.js), auto-allow actions [`userscripts/auto-allow-actions.js`](userscripts/auto-allow-actions.js), default Tasks mode [`userscripts/default-tasks-mode.js`](userscripts/default-tasks-mode.js), task thinking level [`userscripts/task-thinking-level.js`](userscripts/task-thinking-level.js), continue in new task [`userscripts/continue-in-new-task.js`](userscripts/continue-in-new-task.js), focus input after voice [`userscripts/focus-input-after-voice.js`](userscripts/focus-input-after-voice.js), and smart code block word wrap [`userscripts/wrap-code-blocks.js`](userscripts/wrap-code-blocks.js), all disabled by default and independent from the custom scripts toggle, with `@run-at document-start` support) and opt-in custom userscripts (`${XDG_CONFIG_HOME:-~/.config}/gemini-desktop/userscripts/*.js`, with `fs.watch` hot reload and a modal source viewer with line numbers and word wrap), a master toggle for Developer Tools entries in tray and main/Mini Chat context menus, and random-port local CDP debugging bound to `127.0.0.1`; for recovery from faulty scripts, it supports Safe Mode (`--safe-mode` / `--disable-userscripts` / `GEMINI_DISABLE_USERSCRIPTS=1`), one-click "Disable all scripts" in Settings and the tray menu, and automatic renderer crash protection.
+- **What's New & Feature Guide** opens automatically once after upgrading to a new release (including `pkgrel`), and can be reopened anytime from the tray menu or **Settings → About** (disable via `GEMINI_DISABLE_WHATS_NEW` or `--no-whats-new`).
+
+## Built-in & Custom Scripts
+
+**Settings → Scripts** manages bundled built-in scripts and custom userscripts independently (injected only on `https://gemini.google.com/`, all off by default, with `@run-at document-start` support):
+
+| Built-in Script | File | Surface | Description |
+| --- | --- | --- | --- |
+| Full-Width Chat | [`userscripts/wide-chat.js`](userscripts/wide-chat.js) | Main window | Expands chat messages, code blocks, and input area to full width |
+| Export Conversation | [`userscripts/export-chat.js`](userscripts/export-chat.js) | Main window | Exports or copies conversations as Markdown, JSON, or plain text from the top-right menu (⋮) |
+| Auto Allow Actions | [`userscripts/auto-allow-actions.js`](userscripts/auto-allow-actions.js) | Main / Mini Chat | Auto-approves action prompts with safety guards (skipping remote computer / cloud sandbox cards); quick toggle sits in the input toolbar |
+| Default to Tasks Mode | [`userscripts/default-tasks-mode.js`](userscripts/default-tasks-mode.js) | Main / Mini Chat | Switches new conversations to Tasks mode automatically (still toggleable back to Chat anytime) |
+| Task Thinking Level | [`userscripts/task-thinking-level.js`](userscripts/task-thinking-level.js) | Main / Mini Chat | Unlocks the native thinking level selector (Low / Medium / High) in Tasks mode; reloads pages when toggled |
+| Continue in New Task | [`userscripts/continue-in-new-task.js`](userscripts/continue-in-new-task.js) | Main window | Starts a fresh Tasks session with the full conversation attached as Markdown and connected folders restored |
+| Focus Input After Voice | [`userscripts/focus-input-after-voice.js`](userscripts/focus-input-after-voice.js) | Main / Mini Chat | Automatically focuses the prompt input after voice dictation stops so you can press Enter right away |
+| Wrap Markdown & Text Code Blocks | [`userscripts/wrap-code-blocks.js`](userscripts/wrap-code-blocks.js) | Main / Mini Chat | Automatically word-wraps Markdown and plain-text code blocks with a per-block toolbar toggle button |
+
+- **Custom userscripts**: stored under `${XDG_CONFIG_HOME:-~/.config}/gemini-desktop/userscripts/*.js`, gated by a separate master toggle with `fs.watch` hot reload and a modal source viewer featuring line numbers and a word-wrap toggle.
+- **Developer Tools & local CDP**: provides a master toggle for Developer Tools entries in the tray and main/Mini Chat context menus, plus random-port local CDP debugging bound to `127.0.0.1`.
+- **Safe recovery**: recover from faulty scripts via Safe Mode (`--safe-mode` / `--disable-userscripts` / `GEMINI_DISABLE_USERSCRIPTS=1`), one-click "Disable all scripts" in Settings or the tray menu, and automatic renderer crash protection.
 
 ## Local Tasks
 
 Native OAuth sign-in via the system browser is supported (including the `drive` scope; auth and cookie refresh route through `electron.net.fetch` to honor system/Chromium proxies and support regional Google ccTLD domains), and the connector automatically reuses the account's credentials; existing accounts upgrading from `1.24.6` will be prompted to re-authorize once to grant Google Drive access. Only when running in fallback mode without native sign-in do you need to go to **Settings → Tasks → Authorize Tasks** to authorize separately in the browser, then connect the folders you want Tasks to access. The connector refreshes authorization tokens automatically, and connected folders, search settings, and backup alert settings are stored per account; signing out aborts active sessions and waits for them to finish before purging the account's task directory and backup ownership markers (persisting a `pendingPurge` marker offline for automatic retry on subsequent connector startup or periodic sweeps).
 
 - **Files & commands** support directory listing, search, reading, writing, content replacement, running commands, and checking command status; adjacent conversation turns preserve active connector sessions (10-minute detached idle keep-alive across premature web `turn-complete` events, and immediate reconnect when established streams reset after >= 5s), and read-only tool batches execute in parallel. `view_file` / `read_file` support multimodal attachments for images, PDFs, Office documents, and audio/video (automatically uploaded to Scotty, with automatic downsampling for oversized images), while `write_to_file` supports saving chat attachments to disk via `DownloadUri`. Pre-edit file backups are off by default and can be enabled via **Back up files before editing** in **Settings → Tasks** (when enabled, task backups are kept for 24 hours after the latest backup, can be opened from the conversation, and can be configured with **Alert when a backup fails**). Connecting folders rejects the root directory `/` and prompts for confirmation before connecting your home folder or an ancestor folder. Command sandboxing and file access scope can be configured independently in Settings; by default, file tools are restricted to connected folders.
-- **Computer Control (Computer Use)** is disabled by default (capability `492`). Implemented in pure Go, it supports X11 and Wayland (`wlr` / `xdg-desktop-portal` / `PipeWire`) screenshots, mouse/keyboard control, and window focusing. Stop immediately via the tray menu or `Ctrl+Shift+Esc`.
+- **Computer Control (Computer Use)** is disabled by default (capability `492`). Implemented in pure Go, it supports X11 and Wayland (`wlr` / `xdg-desktop-portal` / `PipeWire`) screenshots, mouse/keyboard control, window focusing, and AT-SPI2 / Set-of-Marks `read_screen` / `read_som` / `click_element`. Stop immediately via the tray menu or `Ctrl+Shift+Esc`.
 - **Google Drive** supports `download_from_drive`, `export_from_drive` (`csv`/`docx`/`html`/`pdf`/`pptx`/`txt`/`xlsx`), and `upload_to_drive` (28 upload MIME mappings and 12 Workspace-convertible formats, 100 MiB transfer cap, with confirmation before uploading into shared folders or Shared Drives).
 - **Python** runs `run_python` using `python3` from `PATH`, inheriting the local command sandbox settings.
 - **Local MCP** is built on the official MCP Go SDK (`v1.9.0`), launching or connecting to configured servers via stdio, Streamable HTTP, or Legacy SSE to discover and invoke their tools in Tasks (parallelizing server initialization/listing and keeping MCP clients warm across turns), and passing returned images, audio, and resources to the model as multimodal attachments. Configure `mcpServers` in `${XDG_CONFIG_HOME:-~/.config}/gemini-desktop/mcp_config.json` (or enable **Use Antigravity MCP configuration** in **Settings → Tasks** to read `~/.gemini/config/mcp_config.json`). Each server entry specifies `command` (or remote `url`/`serverUrl`, optionally with `type: "sse"`), along with optional `args`, `env`, `cwd`, `headers`, and similar fields.
@@ -70,7 +103,8 @@ Command isolation uses `bubblewrap` (compatible with Fedora/RHEL `/etc/pki` and 
 | `${XDG_CACHE_HOME:-~/.cache}/gemini-desktop/` | Cloud skills cache |
 | `${XDG_CONFIG_HOME:-~/.config}/gemini-desktop-flags.conf` | Extra Electron flags, one per line (`#` for comments) |
 | `GEMINI_ACCESS_TOKEN` | Provides a static OAuth access token for the local connector |
-| `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` | Configures the gRPC proxy for the connector |
+| `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` | Configures the gRPC proxy for the connector (also resolved synchronously from CLI, GNOME `gsettings`, and KDE `kioslaverc` when unset) |
+| `GEMINI_CONNECTOR_TOOL_LOG` | Overrides connector tool log verbosity (explicit `--tool_log_detail` takes precedence) |
 | `GEMINI_CUA_STOP_SHORTCUT` | Emergency-stop shortcut while Computer Use is active (default `Control+Shift+Escape`; `none` to disable) |
 | `GEMINI_DESKTOP_EXEC` | Overrides the `Exec=` command written into the autostart `.desktop` entry |
 | `GEMINI_SCREEN_CAPTURE_PYTHON` / `GEMINI_SCREEN_CAPTURE_MAX_FPS` | Overrides the Python binary and max FPS for persistent Wayland screen capture (defaults to `/usr/bin/python3` when present and 5 FPS; `0` = uncapped) |
@@ -87,8 +121,9 @@ make test
 `make dev` prepares a development build and launches Electron, using CDP port `9224` by default. `DEV_ISOLATED=1` isolates development config, data, and logs under `.tmp/dev/home/`. `make test` checks JavaScript syntax and `release-notes.json`, runs all 5 Node test suites (`linux-userscripts`, `linux-capture`, `linux-core`, `linux-render-throttle`, `linux-whats-new`), Python tests (`scripts/test_*.py`), Go connector tests, and `cargo check` (run `cargo test --locked --manifest-path gemini-desktop-bin/Cargo.toml` for Rust `a11y` unit tests).
 
 - `make build-arch`, `make build-deb`, `make build-rpm`, and `make build-appimage` build their respective formats; `make build` builds all formats, outputting artifacts to `dist/`.
-- Packaging extracts `app.asar` from Google's Windows CRX3 distribution package, verifies the download, applies Linux patches, and compiles the Rust native module and Go connector. See [`PKGBUILD`](gemini-desktop-bin/PKGBUILD) for Arch build dependencies and the [release workflow](.github/workflows/release.yml) for the CI build environment for other formats.
-- The core implementation lives in [`gemini-desktop-bin/`](gemini-desktop-bin/): `prepare.cjs` and `linux-patches.json` handle build-time patching, `linux.cjs` handles Electron main-process integration, `linux-capture.{cjs,py}` handles persistent Wayland screen sharing capture, `linux-auth.cjs` handles native browser OAuth sign-in and credential management, `linux-userscripts.cjs` and `linux-settings-userscripts.js` handle built-in/custom userscript injection, Developer Tools menu toggles, and local CDP debugging (with bundled scripts in [`userscripts/`](userscripts/)), `linux-whats-new.cjs`, `release-notes.json`, and `whats_new/` handle the in-app guide and bilingual release notes, `native*.rs` provides native desktop bindings, and `connector/` implements local Tasks and Computer Control.
+- `make check-upstream` checks the latest Windows and macOS upstream channels; `make bump` and `make publish` handle version bumps and tag releases.
+- Packaging extracts `app.asar` from Google's Windows CRX3 distribution package, verifies the download, applies Linux patches (currently 107 `ast-grep` rules), and compiles the Rust native module and Go connector. See [`PKGBUILD`](gemini-desktop-bin/PKGBUILD) for Arch build dependencies and the [release workflow](.github/workflows/release.yml) for the CI build environment for other formats.
+- The core implementation lives in [`gemini-desktop-bin/`](gemini-desktop-bin/): `prepare.cjs` and `linux-patches.json` handle build-time patching, `linux.cjs` handles Electron main-process integration, `linux-capture.{cjs,py}` handles persistent Wayland screen sharing capture, `linux-auth.cjs` handles native browser OAuth sign-in and credential management, `linux-userscripts.cjs` and `linux-settings-userscripts.js` handle built-in/custom userscript injection, Developer Tools menu toggles, and local CDP debugging (with bundled scripts in [`userscripts/`](userscripts/)), `linux-whats-new.cjs`, `release-notes.json`, and `whats_new/` handle the in-app guide and trilingual release notes, `native*.rs` provides native desktop bindings, and `connector/` implements local Tasks and Computer Control.
 
 ## Change History & Upstream Regression Checklist
 
@@ -97,14 +132,14 @@ The notes below summarize the Linux porting work and feature changes since `7595
 <details>
 <summary>Expand upstream update verification workflow and regression check matrix</summary>
 
-> Commit range covered: `75953f2..53c8e4a` (153 commits)
+> Commit range covered: `75953f2..fba5fbb` (177 commits; current baseline `v1.31.1-1`)
 
 ### Upstream Update Verification Workflow
 
 1. **Build & Patch Anchor Verification**
    - Run `make check-upstream` to query Google Omaha for Windows (`prod` / `teamfood` / `dogfood` / `dev` on `x64` and `arm64`) and macOS (`prod` / `teamfood` / `dogfood` on `arm64`) versions and compare them against `pkgver` in `PKGBUILD` and local macOS snapshots. If a newer version is available, obtain its CRX3 separately.
-   - After replacing the upstream bundle, verify that the expected `src/main.js` SHA256 in [`gemini-desktop-bin/prepare.cjs`](gemini-desktop-bin/prepare.cjs) and the `expectedMatches` counts for every `ast-grep` rule in [`gemini-desktop-bin/linux-patches.json`](gemini-desktop-bin/linux-patches.json) (currently 104 rules) still match exactly, and audit any minified identifiers inside `fix` strings for drift.
-   - Run `make test` to verify JS syntax (`prepare.cjs`, `linux.cjs`, `linux-capture.cjs`, `linux-auth.cjs`, `linux-userscripts.cjs`, `linux-settings-userscripts.js`, `linux-whats-new.cjs`, `whats_new/*.js`), `release-notes.json`, all 5 Node test suites (`linux-userscripts.test.cjs`, `linux-capture.test.cjs`, `linux-core.test.cjs`, `linux-render-throttle.test.cjs`, `linux-whats-new.test.cjs`), Python tests (`scripts/test_*.py`), Go connector unit tests (`go test ./...`), and the Rust native module (`cargo check --locked`); also run `cargo test --locked --manifest-path gemini-desktop-bin/Cargo.toml` for Rust `a11y` unit tests.
+   - After replacing the upstream bundle, verify that the expected `src/main.js` SHA256 in [`gemini-desktop-bin/prepare.cjs`](gemini-desktop-bin/prepare.cjs) and the `expectedMatches` counts for every `ast-grep` rule in [`gemini-desktop-bin/linux-patches.json`](gemini-desktop-bin/linux-patches.json) (currently 107 rules) still match exactly, and audit any minified identifiers inside `fix` strings for drift.
+   - Run `make test` to verify JS syntax (`prepare.cjs`, `linux.cjs`, `linux-capture.cjs`, `linux-auth.cjs`, `linux-userscripts.cjs`, `linux-settings-userscripts.js`, `linux-whats-new.cjs`, `whats_new/*.js`, `userscripts/*.js`), `release-notes.json`, all 5 Node test suites (`linux-userscripts.test.cjs`, `linux-capture.test.cjs`, `linux-core.test.cjs`, `linux-render-throttle.test.cjs`, `linux-whats-new.test.cjs`), Python tests (`scripts/test_*.py`), Go connector unit tests (`go test ./...`), and the Rust native module (`cargo check --locked`); also run `cargo test --locked --manifest-path gemini-desktop-bin/Cargo.toml` for Rust `a11y` unit tests.
    - Run `DEV_PREPARE_ONLY=1 make dev` to complete CRX3 extraction, patch application, and N-API module compilation/load verification (confirming `gemini_native.node` `ping()` returns `gemini-native-linux`).
 2. **Protocol & Upstream Diff Inspection**
    - Compare against the new Windows / macOS artifacts to verify `ClientCapability` IDs (currently emitted: core `379/451/467/453/491/506/524`, toggleable `471/492/497/503/559/567/569/570`; `1.25.1` added enum value `618` `CAPABILITY_JANUS_NETWORK_ACCESS_ALWAYS_ALLOW`, and `1.28.7` added `633/634/635/636`, not yet emitted by connector), `GeminiNotifyService` gRPC paths, and protobuf message fields.
@@ -124,7 +159,7 @@ The notes below summarize the Linux porting work and feature changes since `7595
   - Removed connector source symlinks, switched `PKGBUILD` source to the GitHub `gemini-desktop-linux` repository, trimmed tracked directories, and updated documentation.
   - Both the Arch package and bundled Linux packages continue using `electron44` (`44.11.2`).
 - **Regression checks**:
-  - `prepare.cjs` strictly matches and applies all 104 `ast-grep` patches without match drift, missed replacements, or stale minified identifiers.
+  - `prepare.cjs` strictly matches and applies all 107 `ast-grep` patches without match drift, missed replacements, or stale minified identifiers.
   - `gemini_native.node` loads cleanly under both system `electron44` and bundled Electron, and running `1.28.7` assets produces no compatibility errors.
   - Upstream built-in auto-updates (check, install, timer, notifications, and staged updates via `linux-check-updates` and related rules) remain disabled without error dialogs.
 
@@ -257,10 +292,10 @@ The notes below summarize the Linux porting work and feature changes since `7595
   - **Developer Tools menus & random-port local CDP**: Added `Inspect Element` and `Open DevTools` actions across the tray menu, main/child page context menus, and Mini Chat context menu (`5676e02`, `e5d8101`), all gated live by the **Show developer tools menu** (`showDevToolsMenu` / `GEMINI_SHOW_DEVTOOLS`, default off) master toggle; added **Enable local CDP debugging (random port)** (`cdpEnabled` / `GEMINI_ENABLE_CDP`, configuring `--remote-debugging-port=0` and `--remote-debugging-address=127.0.0.1` via `linux-cdp-configure` and reading `DevToolsActivePort` for the copyable endpoint), with distinct enable/disable restart warnings and a CLI `--remote-debugging-port` override notice (`ca67a15`, `8f1e6a8`).
   - **Subsequent built-in scripts & hardening** (`98ca85d`, `4591539`, `6c7c389`, `bd7c5d0`, `fe8a818`, `f853483`, `32f6bae`): reduced DOM observation/reflow overhead across userscripts (`98ca85d`); added `@run-at document-start` early injection (`6c7c389`); expanded built-in scripts to 7 by adding [`userscripts/default-tasks-mode.js`](userscripts/default-tasks-mode.js) (`4591539`), [`userscripts/task-thinking-level.js`](userscripts/task-thinking-level.js) (`6c7c389`), [`userscripts/continue-in-new-task.js`](userscripts/continue-in-new-task.js) (`fe8a818`, `f853483`), and [`userscripts/focus-input-after-voice.js`](userscripts/focus-input-after-voice.js) (`32f6bae`, with typing zero-reflow guards, SPA switch focus guard, menu exclusions, and Quill caret placement); auto-loaded full history via `chat-history`'s `infinite-scroller` in [`userscripts/export-chat.js`](userscripts/export-chat.js) (`fe8a818`, `f853483`); and guarded [`userscripts/auto-allow-actions.js`](userscripts/auto-allow-actions.js) against auto-clicking `remote computer` / cloud sandbox prompts (`bd7c5d0`).
 - **Regression checks**:
-  - Scripts inject only into `https://gemini.google.com/` (never internal Settings/overlay views or third-party origins); toggling off custom userscripts leaves enabled built-in scripts active; all 7 built-in scripts start disabled, mount/execute properly when enabled, and clean up completely on disable/reload.
+  - Scripts inject only into `https://gemini.google.com/` (never internal Settings/overlay views or third-party origins); toggling off custom userscripts leaves enabled built-in scripts active; all 8 built-in scripts start disabled, mount/execute properly when enabled, and clean up completely on disable/reload.
   - Editing custom scripts with auto-reload enabled invokes prior `onCleanup` callbacks before re-injection; opening the modal code viewer displays line numbers, toggles word wrap, copies source cleanly, and closes on `Esc` without closing Settings.
   - Safe Mode flags/env (`--safe-mode`, `--disable-userscripts`, `GEMINI_DISABLE_USERSCRIPTS=1`) pause all built-in and custom scripts; non-`clean-exit` `render-process-gone` events pause execution until resumed or disabled; **Disable all scripts** disables both custom and built-in scripts across Settings and the tray.
-  - **Show developer tools menu** toggles tray and main/Mini Chat context-menu DevTools items immediately without breaking Mini Chat auto-hide on menu popup; local CDP displays accurate enable/disable restart notices and CLI override warnings; all 30 unit tests in [`gemini-desktop-bin/linux-userscripts.test.cjs`](gemini-desktop-bin/linux-userscripts.test.cjs) pass.
+  - **Show developer tools menu** toggles tray and main/Mini Chat context-menu DevTools items immediately without breaking Mini Chat auto-hide on menu popup; local CDP displays accurate enable/disable restart notices and CLI override warnings; all 32 unit tests in [`gemini-desktop-bin/linux-userscripts.test.cjs`](gemini-desktop-bin/linux-userscripts.test.cjs) pass.
 
 #### 9. Linux Computer Control (Computer Use)
 
@@ -271,6 +306,19 @@ The notes below summarize the Linux porting work and feature changes since `7595
 - **Regression checks**:
   - When disabled, capability `492` is not reported and `Ctrl+Shift+Esc` is not registered; when active, tray stop and the shortcut abort cleanly and unregister afterward; Go `internal/cua` and `internal/ipc` race tests pass.
 
+#### 10. Upstream `1.28.7-4` – `1.31.1-1`, `aarch64` Builds & Connector/Wayland Hardening
+
+- **Commits**: `69f72a6`, `c3f98af`, `41f70b7`, `133455f`, `e5e94aa`, `b098cf8`, `18bc260`, `45f3bb7`, `da1b75f`, `906f138`, `0d13e34`, `a2229db`, `fba5fbb`
+- **Key changes**:
+  - **Multi-arch packaging & proxy sync** (`c3f98af`, `41f70b7`, `133455f`, `da1b75f`): parameterized `scripts/build.sh` and added a native `aarch64` matrix to GitHub Actions; resolved CLI, GNOME `gsettings`, and KDE `kioslaverc` proxy settings synchronously before spawning `gemini-connector` to eliminate startup races.
+  - **Wayland & What's New fixes** (`69f72a6`, `e5e94aa`, `45f3bb7`): omitted `persist_mode` and `restore_token` from `ScreenCast.SelectSources` on combined RemoteDesktop sessions; defaulted `readState()` path so What's New only auto-opens after updates; guarded main view and What's New `webContents.focus()` when unfocused to fix KDE Wayland `demandsAttention`.
+  - **Upstream `1.30.5` deep adaptation & connection stability** (`b098cf8`, `18bc260`, `906f138`): implemented pure-Go AT-SPI2 / SoM (`read_screen`/`read_som`/`click_element`), `type` pixel settling, Wayland MiniChat `plain` shape, and narrow Settings fixes; tuned `RegisterDevice` heartbeat to 240s, HTTP/2 idle timeout to 5m, and ping interval to 310s to eliminate `too_many_pings` disconnects and keep connections warm.
+  - **Built-in script & upstream `1.31.1` release** (`0d13e34`, `a2229db`, `fba5fbb`): added the 8th built-in script [`userscripts/wrap-code-blocks.js`](userscripts/wrap-code-blocks.js) (`@target all`); upgraded to upstream Windows Teamfood `1.31.1`, updated all 107 `ast-grep` patches, preserved compatibility with `ENABLE_LIVE_CUA`, dynamic `extraArgs`, and `LIVE_CUA_EVENT`, aligned `gemini-connector` with `LIVE_CUA_CONFIRM` / `LIVE_CUA_POINTER_READY` IPC commands, and released `v1.31.1-1`.
+- **Regression checks**:
+  - Under `1.31.1`, all 107 patches match accurately and `make test` plus `DEV_PREPARE_ONLY=1 make dev` pass; `wrap-code-blocks.js` wraps Markdown/plain-text code blocks by default while preserving per-block manual toggles across both main and Mini Chat windows.
+  - In a signed-in desktop session, `gemini-connector` completes UDS handshake, proxy resolution, and `RegisterDevice` without `too_many_pings` disconnects, and Alt+Tab/Meta+Tab on KDE Wayland does not trigger `demandsAttention`.
+  - GitHub Actions `x86_64` / `aarch64` build matrix and AUR sync succeed.
+
 </details>
 
 ### Commit Index
@@ -278,7 +326,7 @@ The notes below summarize the Linux porting work and feature changes since `7595
 <details>
 <summary>Expand full commit log (chronological)</summary>
 
-> Commit range: `75953f2..53c8e4a` (153 commits)
+> Commit range: `75953f2..fba5fbb` (177 commits; table tracks major feature and release milestones)
 
 | Commit | Date | Area | Summary |
 | --- | --- | --- | --- |
@@ -455,6 +503,7 @@ The notes below summarize the Linux porting work and feature changes since `7595
 | `1fbed6b` | 2026-12-29 | Release | Bump release to `v1.30.5-3` |
 | `0d13e34` | 2026-12-30 | Built-in Scripts | Add built-in `wrap-code-blocks.js` script to auto-wrap Markdown and plain-text code blocks with a per-block header toggle |
 | `a2229db` | 2026-12-31 | Upstream | Upgrade to upstream `1.31.1` (re-adapt 10 main-process patches, align `LIVE_CUA_CONFIRM` / `LIVE_CUA_POINTER_READY` IPC, and prepare `v1.31.1-1` release notes) |
+| `fba5fbb` | 2026-12-31 | Release | Bump release to `v1.31.1-1` (upstream `1.31.1` adaptation and built-in `wrap-code-blocks.js` script) |
 
 </details>
 

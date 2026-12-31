@@ -4,6 +4,20 @@
 
 Google 官方 Gemini 桌面应用的非官方 Linux 移植版，面向 `x86_64` 与 `aarch64`。项目以 Windows Teamfood `1.31.1` 为上游，通过 Electron 运行官方应用资源，并用 Rust 原生模块和 Go 连接器实现 Linux 桌面集成、本地 Tasks 与电脑控制。
 
+## 界面预览
+
+**主窗口（任务模式）**
+
+![Gemini Desktop 主窗口任务模式](assets/screenshots/main-tasks.png)
+
+**设置 → 任务**
+
+![设置页面 - 任务](assets/screenshots/settings-tasks.png)
+
+**设置 → 脚本**
+
+![设置页面 - 脚本](assets/screenshots/settings-scripts.png)
+
 ## 安装
 
 Arch Linux 用户可通过 AUR 安装（推荐直接使用 CI 预编译的 `-bin` 包，无需拉取上游包或本机编译）：
@@ -45,14 +59,33 @@ yay -S gemini-desktop-linux-git   # 开发版（跟踪最新 main 分支）
 - 支持 Mini Chat、开机自启（非 FHS 环境下自动回退 `gemini-desktop`，可用 `GEMINI_DESKTOP_EXEC` 指定路径）和 `--hide` 静默启动。可用 `gemini-desktop --open-settings` 直接打开设置，或用 `--toggle` / `--toggle-minichat` 切换主窗口与 Mini Chat。文件下载在 `will-download` 中同步落盘至 `~/Downloads` 并在异常失败时发出桌面通知。
 - Wayland 全局快捷键依赖桌面环境的 `xdg-desktop-portal` 后端提供 `GlobalShortcuts`。Wayland 屏幕/窗口共享支持通过持久化 ScreenCast Portal 会话在每次发送时捕获最新画面，可选依赖 `python-gobject`、`gst-plugin-pipewire`、`gst-plugins-base` 与 `gst-plugins-good`（缺少上述依赖时自动回退至 Electron `desktopCapturer`）。窗口上下文和文本输入依赖目标应用的 AT-SPI 支持。X11 可回退到剪贴板和 XTEST，回退输入会覆盖当前剪贴板内容。
 - 实验性 **Speak to Window** 快捷键默认遵循 `settings.json` 中的 `speakToWindowEnabled`（也可通过 `GEMINI_ENABLE_SPEAK_TO_WINDOW=true/false` 强制覆盖），默认快捷键为 `Alt+Shift+D`。AT-SPI 会跳过非编辑焦点节点查找真实 `EditableText` 控件；Wayland 下注入失败时的剪贴板回退优先使用 `wayland-data-control`。
-- **设置 → 脚本** 提供内置脚本（全宽聊天界面 [`userscripts/wide-chat.js`](userscripts/wide-chat.js)、会话导出 [`userscripts/export-chat.js`](userscripts/export-chat.js)、自动允许操作 [`userscripts/auto-allow-actions.js`](userscripts/auto-allow-actions.js)、默认 Tasks 模式 [`userscripts/default-tasks-mode.js`](userscripts/default-tasks-mode.js)、任务模式思考程度 [`userscripts/task-thinking-level.js`](userscripts/task-thinking-level.js)、带记录新开任务 [`userscripts/continue-in-new-task.js`](userscripts/continue-in-new-task.js) 与语音输入后自动聚焦 [`userscripts/focus-input-after-voice.js`](userscripts/focus-input-after-voice.js)、代码块智能自动折行 [`userscripts/wrap-code-blocks.js`](userscripts/wrap-code-blocks.js)，均默认关闭且独立于自定义脚本开关，支持 `@run-at document-start` 早期注入）与自定义用户脚本注入（`${XDG_CONFIG_HOME:-~/.config}/gemini-desktop/userscripts/*.js`，支持 `fs.watch` 热重载与带行号、支持自动换行的大窗口源码预览）、系统托盘/主窗口/Mini Chat 右键“开发者工具”菜单总开关，以及仅监听 `127.0.0.1` 随机端口的本地 CDP 调试；如脚本导致页面异常或崩溃，可通过 `--safe-mode` / `--disable-userscripts` / `GEMINI_DISABLE_USERSCRIPTS=1` 安全模式、托盘/设置“禁用全部脚本”以及内置渲染进程崩溃保护快速恢复。
+- **更新内容与功能指南**弹窗在升级到新版本（含 `pkgrel`）后首次启动自动弹出一次，也可随时从托盘菜单或 **设置 → 关于** 打开（通过 `GEMINI_DISABLE_WHATS_NEW` 或 `--no-whats-new` 禁用）。
+
+## 内置与自定义脚本
+
+在 **设置 → 脚本** 中可独立管理随包内置脚本与自定义用户脚本（仅注入 `https://gemini.google.com/`，全部默认关闭，支持 `@run-at document-start` 早期注入）：
+
+| 内置脚本 | 文件 | 适用视图 | 说明 |
+| --- | --- | --- | --- |
+| 聊天界面全宽显示 | [`userscripts/wide-chat.js`](userscripts/wide-chat.js) | 主窗口 | 将聊天消息、代码块和输入框扩展为全宽 |
+| 导出对话 | [`userscripts/export-chat.js`](userscripts/export-chat.js) | 主窗口 | 从右上角菜单（⋮）将当前对话导出或复制为 Markdown、JSON 或纯文本（支持公式、表格、代码块与思考过程） |
+| 自动允许全部操作 | [`userscripts/auto-allow-actions.js`](userscripts/auto-allow-actions.js) | 主窗口 / Mini Chat | 按策略自动放行操作授权确认（内置远程计算机 / 云端沙箱防误触保护），快捷开关位于输入框左下角工具栏 |
+| 默认使用任务模式 | [`userscripts/default-tasks-mode.js`](userscripts/default-tasks-mode.js) | 主窗口 / Mini Chat | 新建对话时自动切换至「任务」模式，仍可随时手动切回「对话」 |
+| 任务模式思考程度 | [`userscripts/task-thinking-level.js`](userscripts/task-thinking-level.js) | 主窗口 / Mini Chat | 为任务模式解锁官方原生思考程度选择（低 / 中 / 高），开关后自动刷新页面生效 |
+| 带记录新开任务 | [`userscripts/continue-in-new-task.js`](userscripts/continue-in-new-task.js) | 主窗口 | 将当前完整对话打包为 Markdown 附件并恢复已关联目录，新开任务继续工作 |
+| 语音结束后自动聚焦输入框 | [`userscripts/focus-input-after-voice.js`](userscripts/focus-input-after-voice.js) | 主窗口 / Mini Chat | 语音输入停止后自动聚焦消息输入框，方便直接按 Enter 发送 |
+| 代码块智能自动折行 | [`userscripts/wrap-code-blocks.js`](userscripts/wrap-code-blocks.js) | 主窗口 / Mini Chat | 默认对 Markdown 与纯文本代码块自动折行，并在每个代码块右上角工具栏提供一键切换按钮 |
+
+- **自定义用户脚本**：放置于 `${XDG_CONFIG_HOME:-~/.config}/gemini-desktop/userscripts/*.js`，总开关独立于内置脚本，支持 `fs.watch` 热重载与带行号、自动换行开关的大窗口源码查看器。
+- **开发者工具与本地 CDP**：同一页面提供托盘 / 主窗口 / Mini Chat 右键「开发者工具」菜单总开关，以及仅监听 `127.0.0.1` 随机端口的本地 CDP 调试开关。
+- **安全恢复**：若脚本导致页面异常或崩溃，可通过 `--safe-mode` / `--disable-userscripts` / `GEMINI_DISABLE_USERSCRIPTS=1` 安全模式、设置页与托盘「禁用全部脚本」以及内置渲染进程崩溃保护快速恢复。
 
 ## 本地 Tasks
 
 当前已支持通过系统浏览器完成原生 OAuth 登录（包含 `drive` 作用域，认证与 Cookie 刷新经 `electron.net.fetch` 遵循系统/Chromium 代理并兼容 Google 区域 ccTLD 域名），连接器会自动复用该账号凭证；从 `1.24.6` 升级的已有账号会提示重新授权一次以补齐 Google Drive 权限。仅在未启用原生登录回退模式时，才需进入 **设置 → Tasks → 授权 Tasks** 在浏览器里完成单独授权，随后连接要交给任务访问的文件夹。连接器可自动刷新授权令牌，连接目录、搜索设置与备份失败告警设置按账号保存；退出账号时会中止并等待该账号在途会话结束，同时清理对应账号的任务目录与备份属主标记（连接器离线时也会持久化 `pendingPurge` 标记并在后续启动或定时清理中自动重试）。
 
 - **文件与命令**支持目录浏览、查找、读写、内容替换、运行命令及查看命令状态；相邻对话轮次会保留活跃的连接器会话（网页端提前发 `turn-complete` 时按 10 分钟空闲宽限保持存活，已建连超过 5 秒的流重置时立即重连），批量只读工具调用并行执行。`view_file` / `read_file` 支持图片、PDF、Office 文档和音视频多模态附件（自动上传 Scotty 并在图片超限时自动降采样），`write_to_file` 支持通过 `DownloadUri` 下载聊天附件落盘。受支持的文件编辑会在写入前备份原文件（默认关闭，可在 **设置 → Tasks** 中开启**文件修改前备份**），任务备份在最近一次备份后保留 24 小时，可在对话中打开对应备份目录，并可在设置中控制**备份失败时提醒**；连接文件夹时会拒绝根目录 `/` 并在选择用户主目录或其上层目录时弹出确认。设置中可分别控制命令沙箱和文件访问范围，默认限制文件工具访问已连接目录。
-- **电脑控制（Computer Use）**默认关闭（对应 capability `492`），基于纯 Go 实现支持 X11 与 Wayland（`wlr` / `xdg-desktop-portal` / `PipeWire`）桌面截图、鼠标/键盘操作与窗口聚焦。运行期间可通过系统托盘菜单或 `Ctrl+Shift+Esc` 紧急停止。
+- **电脑控制（Computer Use）**默认关闭（对应 capability `492`），基于纯 Go 实现支持 X11 与 Wayland（`wlr` / `xdg-desktop-portal` / `PipeWire`）桌面截图、鼠标/键盘操作、窗口聚焦，以及基于 AT-SPI2 / Set-of-Marks 的 `read_screen` / `read_som` / `click_element`。运行期间可通过系统托盘菜单或 `Ctrl+Shift+Esc` 紧急停止。
 - **Google Drive** 支持 `download_from_drive`、`export_from_drive`（支持 `csv`/`docx`/`html`/`pdf`/`pptx`/`txt`/`xlsx` 导出）和 `upload_to_drive`（支持 28 种上传 MIME 类型与 12 种 Workspace 转换格式，单次传输上限 100 MiB，上传至共享文件夹或共享云端硬盘前需用户确认）。
 - **Python** 使用 PATH 中的 `python3` 执行 `run_python`，沿用本地命令的沙箱设置。
 - **本地 MCP** 基于官方 MCP Go SDK（`v1.9.0`），通过 stdio、Streamable HTTP 或 Legacy SSE 启动或连接已配置的服务，在 Tasks 中发现和调用它们的工具（支持并行初始化与列举服务并在相邻轮次间保持 MCP 客户端常驻），并将工具返回的图片、音频和资源作为多模态附件传给模型。在 `${XDG_CONFIG_HOME:-~/.config}/gemini-desktop/mcp_config.json` 中配置 `mcpServers`（也可在 **设置 → Tasks** 中开启接入 Antigravity `~/.gemini/config/mcp_config.json`）。每个服务填写 `command`（或远程 `url`/`serverUrl`，可选 `type: "sse"`），可选填写 `args`、`env`、`cwd`、`headers` 等。
@@ -70,7 +103,8 @@ yay -S gemini-desktop-linux-git   # 开发版（跟踪最新 main 分支）
 | `${XDG_CACHE_HOME:-~/.cache}/gemini-desktop/` | 云端技能缓存 |
 | `${XDG_CONFIG_HOME:-~/.config}/gemini-desktop-flags.conf` | 额外 Electron 参数，每行一个，`#` 开头为注释 |
 | `GEMINI_ACCESS_TOKEN` | 为本地连接器提供静态 OAuth 访问令牌 |
-| `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` | 配置连接器的 gRPC 代理 |
+| `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` | 配置连接器的 gRPC 代理（未显式设置时也会同步 CLI、GNOME `gsettings` 与 KDE `kioslaverc` 桌面代理配置） |
+| `GEMINI_CONNECTOR_TOOL_LOG` | 调整连接器工具日志详细程度（显式 `--tool_log_detail` 优先） |
 | `GEMINI_CUA_STOP_SHORTCUT` | 电脑控制运行期间的急停快捷键（默认 `Control+Shift+Escape`，设为 `none` 禁用） |
 | `GEMINI_DESKTOP_EXEC` | 覆盖开机自启 `.desktop` 文件的 `Exec=` 命令路径 |
 | `GEMINI_SCREEN_CAPTURE_PYTHON` / `GEMINI_SCREEN_CAPTURE_MAX_FPS` | 指定 Wayland 持久化屏幕共享使用的 Python 路径与最大帧率（默认优先 `/usr/bin/python3`、最高 5 FPS，`0` 不限） |
@@ -87,8 +121,9 @@ make test
 `make dev` 准备开发构建并启动 Electron，默认使用 CDP 端口 `9224`。`DEV_ISOLATED=1` 将开发配置、数据和日志放在 `.tmp/dev/home/`。`make test` 检查 JavaScript 语法与 `release-notes.json`、运行 5 套 Node 测试（`linux-userscripts`、`linux-capture`、`linux-core`、`linux-render-throttle`、`linux-whats-new`）、Python 测试（`scripts/test_*.py`）、Go 测试并执行 `cargo check`（如需运行 Rust `a11y` 单元测试可额外执行 `cargo test --locked --manifest-path gemini-desktop-bin/Cargo.toml`）。
 
 - `make build-arch`、`make build-deb`、`make build-rpm`、`make build-appimage` 分别构建对应格式，`make build` 构建全部格式，产物位于 `dist/`。
-- 打包从 Google 的 Windows CRX3 分发包中提取 `app.asar`，校验下载并应用 Linux 补丁，再编译 Rust 原生模块和 Go 连接器。Arch 的构建依赖见 [`PKGBUILD`](gemini-desktop-bin/PKGBUILD)，其他格式的 CI 构建环境见 [发布工作流](.github/workflows/release.yml)。
-- 主要实现位于 [`gemini-desktop-bin/`](gemini-desktop-bin/)。`prepare.cjs` 和 `linux-patches.json` 负责构建时补丁，`linux.cjs` 负责 Electron 主进程集成，`linux-capture.{cjs,py}` 负责 Wayland 持久化屏幕共享采集，`linux-auth.cjs` 负责原生浏览器 OAuth 登录与凭据管理，`linux-userscripts.cjs` 与 `linux-settings-userscripts.js` 负责内置/自定义脚本注入、开发者工具菜单与本地 CDP 调试控制（内置脚本位于 [`userscripts/`](userscripts/)），`linux-whats-new.cjs`、`release-notes.json` 与 `whats_new/` 负责应用内更新指南与双语发布说明，`native*.rs` 负责原生桌面接口，`connector/` 负责本地任务与电脑控制。
+- `make check-upstream` 检查 Windows 与 macOS 上游渠道最新版本；`make bump` 与 `make publish` 负责版本升级与标签发布。
+- 打包从 Google 的 Windows CRX3 分发包中提取 `app.asar`，校验下载并应用 Linux 补丁（当前 107 条 `ast-grep` 规则），再编译 Rust 原生模块和 Go 连接器。Arch 的构建依赖见 [`PKGBUILD`](gemini-desktop-bin/PKGBUILD)，其他格式的 CI 构建环境见 [发布工作流](.github/workflows/release.yml)。
+- 主要实现位于 [`gemini-desktop-bin/`](gemini-desktop-bin/)。`prepare.cjs` 和 `linux-patches.json` 负责构建时补丁，`linux.cjs` 负责 Electron 主进程集成，`linux-capture.{cjs,py}` 负责 Wayland 持久化屏幕共享采集，`linux-auth.cjs` 负责原生浏览器 OAuth 登录与凭据管理，`linux-userscripts.cjs` 与 `linux-settings-userscripts.js` 负责内置/自定义脚本注入、开发者工具菜单与本地 CDP 调试控制（内置脚本位于 [`userscripts/`](userscripts/)），`linux-whats-new.cjs`、`release-notes.json` 与 `whats_new/` 负责应用内更新指南与三语发布说明，`native*.rs` 负责原生桌面接口，`connector/` 负责本地任务与电脑控制。
 
 ## 改动记录与上游回归验证参考
 
@@ -97,14 +132,14 @@ make test
 <details>
 <summary>展开上游版本跟进验证流程与功能改动检查矩阵</summary>
 
-> 覆盖提交范围：`75953f2..53c8e4a`（共 153 个提交）
+> 覆盖提交范围：`75953f2..fba5fbb`（共 177 个提交；当前基线 `v1.31.1-1`）
 
 ### 上游版本跟进验证流程
 
 1. **构建与补丁锚点校验**
    - 用 `make check-upstream` 查询 Google Omaha 提供的 Windows（`prod` / `teamfood` / `dogfood` / `dev`，各查 `x64` 和 `arm64`）与 macOS（`prod` / `teamfood` / `dogfood`，`arm64`）渠道版本，并分别与 `PKGBUILD` 的 `pkgver` 及本地 macOS 快照比较。该命令仅查询版本，发现更新后另行获取对应的 CRX3。
-   - 替换上游包后，先核对 [`gemini-desktop-bin/prepare.cjs`](gemini-desktop-bin/prepare.cjs) 中 `src/main.js` 的 SHA256 预期值与 [`gemini-desktop-bin/linux-patches.json`](gemini-desktop-bin/linux-patches.json) 全部 `ast-grep` 规则（当前 104 条）的 `expectedMatches` 数量是否仍精确匹配，并排查每条 `fix` 中的压缩标识符是否漂移。
-   - 运行 `make test` 验证 JS 语法（`prepare.cjs`、`linux.cjs`、`linux-capture.cjs`、`linux-auth.cjs`、`linux-userscripts.cjs`、`linux-settings-userscripts.js`、`linux-whats-new.cjs`、`whats_new/*.js`）、`release-notes.json`、5 套 Node 单测（`linux-userscripts.test.cjs`、`linux-capture.test.cjs`、`linux-core.test.cjs`、`linux-render-throttle.test.cjs`、`linux-whats-new.test.cjs`）、Python 测试（`scripts/test_*.py`）、Go 连接器单测（`go test ./...`）及 Rust 原生模块（`cargo check --locked`）；另运行 `cargo test --locked --manifest-path gemini-desktop-bin/Cargo.toml` 校验 Rust `a11y` 单测。
+   - 替换上游包后，先核对 [`gemini-desktop-bin/prepare.cjs`](gemini-desktop-bin/prepare.cjs) 中 `src/main.js` 的 SHA256 预期值与 [`gemini-desktop-bin/linux-patches.json`](gemini-desktop-bin/linux-patches.json) 全部 `ast-grep` 规则（当前 107 条）的 `expectedMatches` 数量是否仍精确匹配，并排查每条 `fix` 中的压缩标识符是否漂移。
+   - 运行 `make test` 验证 JS 语法（`prepare.cjs`、`linux.cjs`、`linux-capture.cjs`、`linux-auth.cjs`、`linux-userscripts.cjs`、`linux-settings-userscripts.js`、`linux-whats-new.cjs`、`whats_new/*.js`、`userscripts/*.js`）、`release-notes.json`、5 套 Node 单测（`linux-userscripts.test.cjs`、`linux-capture.test.cjs`、`linux-core.test.cjs`、`linux-render-throttle.test.cjs`、`linux-whats-new.test.cjs`）、Python 测试（`scripts/test_*.py`）、Go 连接器单测（`go test ./...`）及 Rust 原生模块（`cargo check --locked`）；另运行 `cargo test --locked --manifest-path gemini-desktop-bin/Cargo.toml` 校验 Rust `a11y` 单测。
    - 运行 `DEV_PREPARE_ONLY=1 make dev` 完成 CRX3 解包、补丁应用与 N-API 模块编译加载校验（确认 `gemini_native.node` 的 `ping()` 返回 `gemini-native-linux`）。
 2. **协议与上游变更比对**
    - 对照新版 Windows / macOS 产物核对 `ClientCapability` ID（当前实际注册：核心 `379/451/467/453/491/506/524`，开关能力 `471/492/497/503/559/567/569/570`；`1.25.1` proto 枚举新增 `618` `CAPABILITY_JANUS_NETWORK_ACCESS_ALWAYS_ALLOW`，`1.28.7` proto 枚举另新增 `633/634/635/636`，上游连接器尚未上报）、`GeminiNotifyService` gRPC 路径与 protobuf 消息字段。
@@ -124,7 +159,7 @@ make test
   - 移除连接器源码符号链接，将 `PKGBUILD` 切换至 GitHub 源码源 `gemini-desktop-linux`，精简仓库跟踪目录并更新文档说明。
   - Arch 包与内置 Electron 发行包继续使用 `electron44`（`44.11.2`）。
 - **回归验证项**：
-  - `prepare.cjs` 能严格匹配并应用全部 104 条 `ast-grep` 补丁，无匹配漂移、漏改或残留旧版压缩标识符。
+  - `prepare.cjs` 能严格匹配并应用全部 107 条 `ast-grep` 补丁，无匹配漂移、漏改或残留旧版压缩标识符。
   - `gemini_native.node` 在系统 `electron44` 与内置 Electron 环境下均能正常加载，且运行 `1.28.7` 资源无兼容报错。
   - 上游内置自动更新（检查、安装、定时器、通知及 staged update：`linux-check-updates` 等规则）保持禁用且不会弹窗报错。
 
@@ -257,10 +292,10 @@ make test
   - **开发者工具菜单与随机端口本地 CDP**：新增托盘、主界面/子窗口及 Mini Chat 右键菜单中的“检查元素”与“打开开发者工具”入口（`5676e02`、`e5d8101`），并由 **显示开发者工具菜单**（`showDevToolsMenu` / `GEMINI_SHOW_DEVTOOLS`，默认关闭）总开关实时控制全部菜单显隐；新增 **启用本地 CDP 调试（随机端口）**（`cdpEnabled` / `GEMINI_ENABLE_CDP`，通过 `linux-cdp-configure` 绑定 `--remote-debugging-port=0` 与 `--remote-debugging-address=127.0.0.1`，读取 `DevToolsActivePort` 显示可复制的监听地址），并在 UI 中区分开启/关闭重启提示与命令行 `--remote-debugging-port` 覆盖提示（`ca67a15`、`8f1e6a8`）。
   - **后续内置脚本与能力增强**（`98ca85d`、`4591539`、`6c7c389`、`bd7c5d0`、`fe8a818`、`f853483`、`32f6bae`）：大幅降低内置脚本 DOM 监听与回流开销（`98ca85d`）；新增 `@run-at document-start` 早期注入支持（`6c7c389`）；内置脚本扩充至 7 个，新增 [`userscripts/default-tasks-mode.js`](userscripts/default-tasks-mode.js)（`4591539`）、[`userscripts/task-thinking-level.js`](userscripts/task-thinking-level.js)（`6c7c389`）、[`userscripts/continue-in-new-task.js`](userscripts/continue-in-new-task.js)（`fe8a818`、`f853483`）与 [`userscripts/focus-input-after-voice.js`](userscripts/focus-input-after-voice.js)（`32f6bae`，含打字期零回流、SPA 切会话防误抢焦点、菜单保护与 Quill 光标定位）；[`userscripts/export-chat.js`](userscripts/export-chat.js) 支持滚动 `chat-history` `infinite-scroller` 自动加载完整历史（`fe8a818`、`f853483`）；[`userscripts/auto-allow-actions.js`](userscripts/auto-allow-actions.js) 拦截 `remote computer`/云端沙箱授权卡片防误锁云端容器（`bd7c5d0`）。
 - **回归验证项**：
-  - 仅在 `https://gemini.google.com/` 页面生效（不注入内部设置页/叠加层或第三方站点）；自定义总开关关闭时不影响已启用的内置脚本；7 个内置脚本默认关闭，开启后挂载/执行正常且关闭或重载时完整清理副作用。
+  - 仅在 `https://gemini.google.com/` 页面生效（不注入内部设置页/叠加层或第三方站点）；自定义总开关关闭时不影响已启用的内置脚本；8 个内置脚本默认关闭，开启后挂载/执行正常且关闭或重载时完整清理副作用。
   - 修改自定义脚本后若开启热重载能自动清理旧副作用（`onCleanup` / 返回清理函数）并重新执行；点击“查看”可正常弹窗阅读/切换自动换行/复制源码并按 `Esc` 关闭。
   - 传入 `--safe-mode` / `--disable-userscripts` / `GEMINI_DISABLE_USERSCRIPTS=1` 时跳过全部脚本执行；触发非 `clean-exit` 渲染进程崩溃或点击托盘/设置“禁用全部脚本”时正确暂停或关闭全部脚本。
-  - **显示开发者工具菜单**关闭时托盘与主窗口/Mini Chat 右键不显示开发者工具项，开启后实时出现且 Mini Chat 弹出右键菜单时不误触发失焦隐藏；开启或关闭本地 CDP 均提示需重启生效，且当命令行已指定 `--remote-debugging-port`（如 `make dev`）时正确显示覆盖提示；[`gemini-desktop-bin/linux-userscripts.test.cjs`](gemini-desktop-bin/linux-userscripts.test.cjs) 全部 30 项单测通过。
+  - **显示开发者工具菜单**关闭时托盘与主窗口/Mini Chat 右键不显示开发者工具项，开启后实时出现且 Mini Chat 弹出右键菜单时不误触发失焦隐藏；开启或关闭本地 CDP 均提示需重启生效，且当命令行已指定 `--remote-debugging-port`（如 `make dev`）时正确显示覆盖提示；[`gemini-desktop-bin/linux-userscripts.test.cjs`](gemini-desktop-bin/linux-userscripts.test.cjs) 全部 32 项单测通过。
 
 #### 9. Linux 电脑控制（Computer Use）
 
@@ -271,6 +306,19 @@ make test
 - **回归验证项**：
   - 默认关闭时不上报 capability `492` 且不注册 `Ctrl+Shift+Esc`；开启并运行时托盘急停项与快捷键生效，结束后自动注销；Go `internal/cua` 与 `internal/ipc` 并发竞态测试通过。
 
+#### 10. 上游 `1.28.7-4` ～ `1.31.1-1` 升级、`aarch64` 支持与连接器/Wayland 加固
+
+- **涉及提交**：`69f72a6`、`c3f98af`、`41f70b7`、`133455f`、`e5e94aa`、`b098cf8`、`18bc260`、`45f3bb7`、`da1b75f`、`906f138`、`0d13e34`、`a2229db`、`fba5fbb`
+- **主要改动**：
+  - **多架构打包与代理同步**（`c3f98af`、`41f70b7`、`133455f`、`da1b75f`）：参数化 `scripts/build.sh` 与 GitHub Actions 原生 `aarch64` 打包矩阵；拉起 `gemini-connector` 前同步解析 CLI、GNOME `gsettings` 与 KDE `kioslaverc` 桌面代理环境变量以消除启动竞态。
+  - **Wayland 与应用内弹窗修复**（`69f72a6`、`e5e94aa`、`45f3bb7`）：组合 RemoteDesktop 会话中移除 `ScreenCast.SelectSources` 的 `persist_mode` 与 `restore_token`；修复更新日志弹窗 `readState()` 缺少默认路径导致每次启动弹出的问题；窗口未获焦时跳过主视图与更新弹窗 `webContents.focus()` 以修复 KDE Wayland `demandsAttention`。
+  - **上游 `1.30.5` 深度适配与连接稳定性**（`b098cf8`、`18bc260`、`906f138`）：实现纯 Go AT-SPI2 / SoM（`read_screen`/`read_som`/`click_element`）、`type` 像素稳定化、Wayland MiniChat `plain` 形状与窄屏设置页适配；将 `RegisterDevice` 心跳调至 240s、HTTP/2 空闲超时调至 5m、Ping 间隔调至 310s，消除 `too_many_pings` 断连并保持在线状态与长连常热。
+  - **内置脚本与上游 `1.31.1` 发布**（`0d13e34`、`a2229db`、`fba5fbb`）：新增第 8 个内置脚本 [`userscripts/wrap-code-blocks.js`](userscripts/wrap-code-blocks.js)（`@target all`）；同步上游 Windows Teamfood `1.31.1`，重适配全部 107 条 `ast-grep` 规则，兼容 `ENABLE_LIVE_CUA` 与动态 `extraArgs` / `LIVE_CUA_EVENT` 透传，在 Go 连接器中对齐 `LIVE_CUA_CONFIRM` / `LIVE_CUA_POINTER_READY` IPC 命令，并发布 `v1.31.1-1`。
+- **回归验证项**：
+  - `1.31.1` 下全部 107 条补丁精确匹配且 `make test`、`DEV_PREPARE_ONLY=1 make dev` 全绿；`wrap-code-blocks.js` 在主窗口与 Mini Chat 中对 Markdown/纯文本代码块默认折行并保留手动切换状态。
+  - 真实桌面登录态下 `gemini-connector` 自动完成 UDS 握手、代理同步与 `RegisterDevice`，无 `too_many_pings` 断连；未获焦切换窗口时不触发 KDE Wayland `demandsAttention`。
+  - GitHub Actions `x86_64` 与 `aarch64` 打包矩阵及 AUR 同步通过。
+
 </details>
 
 ### 提交索引
@@ -278,7 +326,7 @@ make test
 <details>
 <summary>展开全部提交记录（按时间正序）</summary>
 
-> 提交范围：`75953f2..53c8e4a`（共 153 个提交）
+> 提交范围：`75953f2..fba5fbb`（共 177 个提交；表格收录主要功能与发布节点）
 
 | 提交 | 日期 | 归属模块 | 改动摘要 |
 | --- | --- | --- | --- |
@@ -455,6 +503,7 @@ make test
 | `1fbed6b` | 2026-12-29 | 版本发布 | 发布版本更新至 `v1.30.5-3` |
 | `0d13e34` | 2026-12-30 | 内置脚本 | 新增「代码块智能自动折行」（`wrap-code-blocks.js`）内置脚本，默认对 Markdown 与纯文本代码块折行并支持右上角单块切换 |
 | `a2229db` | 2026-12-31 | 上游升级 | 跟进上游 `1.31.1`（重适配 10 条主进程补丁、对齐 `LIVE_CUA_CONFIRM` / `LIVE_CUA_POINTER_READY` IPC 并准备 `v1.31.1-1` 更新说明） |
+| `fba5fbb` | 2026-12-31 | 版本发布 | 发布版本更新至 `v1.31.1-1`（上游 `1.31.1` 适配与内置 `wrap-code-blocks.js` 脚本） |
 
 </details>
 
